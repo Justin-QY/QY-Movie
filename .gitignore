@@ -1,0 +1,15 @@
+/target
+**/*.rs.bk
+*.pdb
+/dist
+web-data*/
+qy-movie-server.exe
+qy-movie.exe
+qy-movie.ico
+qy-movie-tauri.exe
+WebView2Loader.dll
+.cloudflared-token
+.cloudflare-api-token
+src-tauri/gen
+*.res
+!assets/qy-movie.ico

@@ -1,0 +1,16 @@
+[package]
+name = "qy-movie-tauri"
+version = "0.1.0"
+edition = "2021"
+description = "QY MOVIE Tauri desktop shell"
+license = "AGPL-3.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["wry"] }
+qy-movie = { path = ".." }
+anyhow = "1"
+dirs = "5"
+url = "2"
