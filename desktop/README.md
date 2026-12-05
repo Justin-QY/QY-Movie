@@ -29,7 +29,8 @@ desktop\target\release\WebView2Loader.dll
 - 无边框窗口，自定义最小化 / 最大化 / 关闭
 - 关闭前确认（退出 / 取消）
 - 标题栏拖动、窗口边缘缩放
-- 数据目录：`%LOCALAPPDATA%\QYMovie\tauri`
+- 收藏、观看历史、断点续播
+- 数据目录：`%LOCALAPPDATA%\QYMovie\tauri`（`sources.json` 片源、`library.json` 收藏与历史）
 - 窗口标题 **QY Movie 桌面版**，页脚显示 **QY for Windows · v0.1.0**
 
 ## 目录

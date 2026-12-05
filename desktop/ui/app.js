@@ -49,7 +49,10 @@ const ICONS = {
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   chevronRight: '<path d="m9 5 7 7-7 7"/>',
   moon: '<path d="M20.2 14.2A8.4 8.4 0 0 1 9.8 3.8 8.5 8.5 0 1 0 20.2 14.2Z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  heart: '<path d="M12 20.3s-7.6-4.7-7.6-10.1A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.6 2.8c0 5.4-7.6 10.1-7.6 10.1Z"/>',
+  heartFilled: '<path d="M12 20.3s-7.6-4.7-7.6-10.1A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.6 2.8c0 5.4-7.6 10.1-7.6 10.1Z" fill="currentColor"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.2V12l3.2 2"/>'
 };
 
 function icon(name) {
@@ -89,6 +92,30 @@ function metaJoin(parts) {
 function toInt(value, fallback = 0) {
   const n = Number.parseInt(value, 10);
   return Number.isFinite(n) ? n : fallback;
+}
+
+/** 秒 → "12:34" / "1:02:03" */
+function formatClock(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+}
+
+/** 毫秒时间戳 → "3 分钟前" */
+function formatAgo(ts) {
+  const t = Number(ts) || 0;
+  if (!t) return '';
+  const diff = Math.max(0, Date.now() - t) / 1000;
+  if (diff < 60) return '刚刚';
+  if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+  if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+  if (diff < 86400 * 30) return Math.floor(diff / 86400) + ' 天前';
+  const d = new Date(t);
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
 function appendToken(url) {
@@ -138,6 +165,13 @@ let currentMedia = null;
 let lastPlayRequest = null;
 let appVersion = '';
 
+// 正在播放的影片上下文，用于上报观看进度（直播不记录）
+let playContext = null;
+// 播放器加载完成后需要跳转到的位置（秒）
+let pendingResume = 0;
+let lastProgressAt = 0;
+let lastProgressPosition = 0;
+
 const state = {
   ready: false,
   app: null,
@@ -173,7 +207,11 @@ const state = {
   liveError: '',
 
   pendingDelete: '',
-  pendingDeleteTimer: null
+  pendingDeleteTimer: null,
+
+  // 收藏与观看历史（服务端持久化）
+  library: { favorites: [], history: [] },
+  libraryReady: false
 };
 
 /* ---------------- DOM ---------------- */
@@ -351,12 +389,187 @@ function postJSON(path, payload) {
   });
 }
 
+/* ---------------- 收藏 / 历史 ---------------- */
+
+function applyLibrary(data) {
+  state.library = {
+    favorites: (data && Array.isArray(data.favorites)) ? data.favorites : [],
+    history: (data && Array.isArray(data.history)) ? data.history : []
+  };
+  state.libraryReady = true;
+}
+
+async function loadLibrary() {
+  try {
+    applyLibrary(await api('/api/library'));
+  } catch (err) {
+    // 收藏/历史读取失败不影响浏览
+    state.library = { favorites: [], history: [] };
+    state.libraryReady = true;
+  }
+}
+
+function favoriteEntry(site, id) {
+  if (!site || !id) return null;
+  return state.library.favorites.find((item) => item.source_key === site && item.id === id) || null;
+}
+
+function historyEntry(site, id) {
+  if (!site || !id) return null;
+  return state.library.history.find((item) => item.source_key === site && item.id === id) || null;
+}
+
+async function toggleFavorite(vod, site) {
+  if (!vod || !vod.id || !site) return;
+  const exists = favoriteEntry(site, vod.id);
+  try {
+    const data = exists
+      ? await postJSON('/api/favorites/remove', { id: vod.id, source_key: site })
+      : await postJSON('/api/favorites/add', {
+        id: vod.id,
+        source_key: site,
+        source_name: vod.source_name || '',
+        name: vod.name || '',
+        pic: vod.pic || '',
+        note: vod.note || ''
+      });
+    applyLibrary(data);
+    toast(exists ? '已取消收藏' : '已加入收藏', 'success');
+    renderDetailContent();
+  } catch (err) {
+    toast(err.message || '收藏操作失败', 'error');
+  }
+}
+
+async function removeFavorite(site, id) {
+  try {
+    applyLibrary(await postJSON('/api/favorites/remove', { id, source_key: site }));
+    toast('已取消收藏', 'success');
+    renderFavoritesPage();
+  } catch (err) {
+    toast(err.message || '取消收藏失败', 'error');
+  }
+}
+
+async function removeHistory(site, id) {
+  try {
+    applyLibrary(await postJSON('/api/history/remove', { id, source_key: site }));
+    toast('已删除这条观看记录', 'success');
+    renderHistoryPage();
+  } catch (err) {
+    toast(err.message || '删除失败', 'error');
+  }
+}
+
+async function clearFavorites() {
+  try {
+    applyLibrary(await postJSON('/api/favorites/clear', {}));
+    toast('收藏已清空', 'success');
+    renderFavoritesPage();
+  } catch (err) {
+    toast(err.message || '清空失败', 'error');
+  }
+}
+
+async function clearHistory() {
+  try {
+    applyLibrary(await postJSON('/api/history/clear', {}));
+    toast('观看记录已清空', 'success');
+    renderHistoryPage();
+  } catch (err) {
+    toast(err.message || '清空失败', 'error');
+  }
+}
+
+/** 找到历史记录对应的线路 / 剧集下标，用于“继续观看”。 */
+function resolveResumeTarget(vod, site) {
+  const hist = historyEntry(site, vod && vod.id);
+  if (!hist) return null;
+  const flags = Array.isArray(vod.play_flags) ? vod.play_flags : [];
+  let lineIndex = flags.findIndex((line) => (line.name || '') === (hist.flag || ''));
+  if (lineIndex < 0) lineIndex = 0;
+  const line = flags[lineIndex];
+  const episodes = line && Array.isArray(line.episodes) ? line.episodes : [];
+  let epIndex = Number(hist.episode_index) || 0;
+  if (!episodes[epIndex]) {
+    const byName = episodes.findIndex((ep) => (ep.name || '') === (hist.episode || ''));
+    epIndex = byName >= 0 ? byName : 0;
+  }
+  return {
+    lineIndex,
+    epIndex,
+    position: Number(hist.position) || 0,
+    duration: Number(hist.duration) || 0,
+    episode: hist.episode || '',
+    flag: hist.flag || ''
+  };
+}
+
+/** 上报观看进度。force=true 时忽略“至少看 5 秒”的限制（暂停 / 结束 / 关闭播放器）。 */
+function reportProgress(force, finished) {
+  if (!playContext) return;
+  const video = els.playerVideo;
+  const payload = {
+    id: playContext.id,
+    source_key: playContext.source_key,
+    source_name: playContext.source_name,
+    name: playContext.name,
+    pic: playContext.pic,
+    note: playContext.note,
+    flag: playContext.flag,
+    episode: playContext.episode,
+    episode_index: playContext.episode_index,
+    position: Number(video.currentTime) || 0,
+    duration: Number.isFinite(video.duration) ? video.duration : 0
+  };
+  if (finished && payload.duration > 0) payload.position = payload.duration;
+  if (!force && payload.position < 5) return;
+  if (!force && Math.abs(payload.position - lastProgressPosition) < 1) return;
+
+  lastProgressPosition = payload.position;
+  postJSON('/api/history/add', payload).then(applyLibrary).catch(() => {});
+}
+
+/** 页面关闭时用 sendBeacon 兜底保存进度（令牌通过查询参数传递）。 */
+function flushProgressBeacon() {
+  if (!playContext) return;
+  const video = els.playerVideo;
+  const position = Number(video.currentTime) || 0;
+  if (position < 5) return;
+  const payload = {
+    id: playContext.id,
+    source_key: playContext.source_key,
+    source_name: playContext.source_name,
+    name: playContext.name,
+    pic: playContext.pic,
+    note: playContext.note,
+    flag: playContext.flag,
+    episode: playContext.episode,
+    episode_index: playContext.episode_index,
+    position,
+    duration: Number.isFinite(video.duration) ? video.duration : 0
+  };
+  try {
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    navigator.sendBeacon(appendToken('/api/history/add'), blob);
+  } catch (err) { /* 忽略 */ }
+}
+
+function onVideoTimeUpdate() {
+  const now = Date.now();
+  if (now - lastProgressAt < 5000) return;
+  lastProgressAt = now;
+  reportProgress(false, false);
+}
+
 /* ---------------- 路由 ---------------- */
 
 const ROUTE_INFO = {
   home: { title: '首页', tag: '' },
   search: { title: '搜索', tag: '跨站点聚合' },
   detail: { title: '详情', tag: '影片详情' },
+  favorites: { title: '收藏', tag: '我的片单' },
+  history: { title: '历史', tag: '观看记录' },
   live: { title: '直播', tag: '电视直播' },
   sources: { title: '源管理', tag: '片源配置' },
   settings: { title: '设置', tag: '偏好与关于' }
@@ -522,6 +735,7 @@ async function refreshAppState() {
   state.ready = true;
   ensureSite();
   applyEditionBranding();
+  await loadLibrary();
 }
 
 function renderBootError(err) {
@@ -563,6 +777,12 @@ async function renderRoute() {
       return renderSearchRoute(seq);
     case 'detail':
       return renderDetailRoute(seq);
+    case 'favorites':
+      renderFavoritesPage();
+      return;
+    case 'history':
+      renderHistoryPage();
+      return;
     case 'live':
       return renderLiveRoute(seq);
     case 'sources':
@@ -664,6 +884,7 @@ function renderHomeContent() {
   ].join('');
 
   const body = active ? listSectionHtml(active) : recsHtml(recs);
+  const continueHtml = active ? '' : continueWatchingHtml();
   // 推荐页也展示第一个分类的筛选项，选择筛选项后自动进入该分类
   const filterCategory = active || categories[0] || null;
 
@@ -675,6 +896,7 @@ function renderHomeContent() {
       </div>
     </div>
     ${filterCategory ? filterBarHtml(filterCategory) : ''}
+    ${continueHtml}
     <div class="fade-in">${body}</div>`;
 }
 
@@ -1166,6 +1388,13 @@ function renderDetailContent() {
   const activeLine = lines[state.detailLine] || null;
   const episodes = activeLine && Array.isArray(activeLine.episodes) ? activeLine.episodes : [];
 
+  const fav = favoriteEntry(site, vod.id);
+  const hist = historyEntry(site, vod.id);
+  const resume = resolveResumeTarget(vod, site);
+  const resumeLabel = resume && resume.position > 5
+    ? '继续观看' + (resume.episode ? ' · ' + resume.episode : '') + ' ' + formatClock(resume.position)
+    : '';
+
   const lineChips = lines.map((line, index) => `
     <button class="chip${index === state.detailLine ? ' active' : ''}" type="button"
             data-action="line" data-line="${index}">
@@ -1175,7 +1404,9 @@ function renderDetailContent() {
 
   const episodeButtons = episodes.map((episode, index) => {
     const key = state.detailLine + ':' + index;
-    return `<button class="episode-btn${state.playingEp === key ? ' is-playing' : ''}" type="button"
+    const watched = hist && (hist.flag || '') === (activeLine.name || '') &&
+      Number(hist.episode_index) === index;
+    return `<button class="episode-btn${state.playingEp === key ? ' is-playing' : ''}${watched ? ' is-watched' : ''}" type="button"
               data-action="episode" data-line="${state.detailLine}" data-ep="${index}"
               title="${esc(episode.name || ('第 ' + (index + 1) + ' 集'))}">
         ${esc(episode.name || ('第 ' + (index + 1) + ' 集'))}
@@ -1212,11 +1443,29 @@ function renderDetailContent() {
           <span class="detail-stat"><span>来源</span><strong>${esc(sourceName)}</strong></span>
         </div>
         <div class="detail-actions">
-          <button class="btn btn-primary" type="button" data-action="play-detail" ${episodes.length ? '' : 'disabled'}>
-            ${icon('play')}立即播放
+          ${resumeLabel ? `
+            <button class="btn btn-primary" type="button" data-action="resume" ${episodes.length ? '' : 'disabled'}>
+              ${icon('play')}${esc(resumeLabel)}
+            </button>
+            <button class="btn btn-ghost" type="button" data-action="play-detail" ${episodes.length ? '' : 'disabled'}>
+              ${icon('play')}从头播放
+            </button>
+          ` : `
+            <button class="btn btn-primary" type="button" data-action="play-detail" ${episodes.length ? '' : 'disabled'}>
+              ${icon('play')}立即播放
+            </button>
+          `}
+          <button class="btn btn-ghost${fav ? ' is-active' : ''}" type="button" data-action="toggle-fav">
+            ${icon(fav ? 'heartFilled' : 'heart')}${fav ? '已收藏' : '收藏'}
           </button>
           <button class="btn btn-ghost" type="button" data-action="back">${icon('arrowLeft')}返回上一页</button>
         </div>
+        ${hist ? `
+          <p class="detail-resume">
+            上次观看：${esc(hist.episode || '第 1 集')}
+            ${hist.duration > 0 ? ' · ' + formatClock(hist.position) + ' / ' + formatClock(hist.duration) : ''}
+            ${hist.updated ? ' · ' + formatAgo(hist.updated) : ''}
+          </p>` : ''}
       </div>
     </section>
 
@@ -1240,6 +1489,115 @@ function renderDetailContent() {
           <p>该影片没有返回播放线路，可以返回尝试其他站点。</p>
         </div>
       `}
+    </section>`;
+}
+
+/* ---------------- 收藏 / 历史页面 ---------------- */
+
+function favoriteCardHtml(item) {
+  const site = item.source_key || '';
+  const sub = [item.source_name, item.note].filter(Boolean).join(' · ') || '已收藏';
+  return `
+    <article class="poster-card has-action" tabindex="0" role="button"
+             data-action="detail" data-site="${esc(site)}" data-id="${esc(item.id)}"
+             aria-label="查看 ${esc(item.name || '影片')} 详情">
+      <div class="poster-thumb">
+        <img src="${esc(imgUrl(site, item.pic))}" alt="${esc(item.name || '')}" loading="lazy" decoding="async">
+        ${item.note ? '<span class="poster-note">' + esc(item.note) + '</span>' : ''}
+        <button class="card-remove" type="button" data-action="remove-favorite"
+                data-site="${esc(site)}" data-id="${esc(item.id)}"
+                aria-label="取消收藏" title="取消收藏">${icon('x')}</button>
+      </div>
+      <div class="poster-info">
+        <h3>${esc(item.name || '未命名影片')}</h3>
+        <p>${esc(sub)}</p>
+      </div>
+    </article>`;
+}
+
+function historyCardHtml(item) {
+  const site = item.source_key || '';
+  const position = Number(item.position) || 0;
+  const duration = Number(item.duration) || 0;
+  const percent = duration > 0 ? Math.min(100, Math.round(position / duration * 100)) : 0;
+  const progressText = duration > 0
+    ? formatClock(position) + ' / ' + formatClock(duration)
+    : formatClock(position);
+  const sub = [progressText, formatAgo(item.updated)].filter(Boolean).join(' · ');
+  return `
+    <article class="poster-card has-action" tabindex="0" role="button"
+             data-action="detail" data-site="${esc(site)}" data-id="${esc(item.id)}"
+             aria-label="继续观看 ${esc(item.name || '影片')}">
+      <div class="poster-thumb">
+        <img src="${esc(imgUrl(site, item.pic))}" alt="${esc(item.name || '')}" loading="lazy" decoding="async">
+        ${item.episode ? '<span class="poster-note">' + esc(item.episode) + '</span>' : ''}
+        <button class="card-remove" type="button" data-action="remove-history"
+                data-site="${esc(site)}" data-id="${esc(item.id)}"
+                aria-label="删除记录" title="删除记录">${icon('x')}</button>
+        <div class="poster-progress"><span style="width:${percent}%"></span></div>
+      </div>
+      <div class="poster-info">
+        <h3>${esc(item.name || '未命名影片')}</h3>
+        <p>${esc(sub)}</p>
+      </div>
+    </article>`;
+}
+
+function renderFavoritesPage() {
+  const items = state.library.favorites;
+  els.view.innerHTML = `
+    <div class="page-intro">
+      <h2>我的收藏</h2>
+      <p>收藏保存在服务端数据目录，换浏览器或换设备打开同一个服务都能看到。</p>
+    </div>
+    <div class="page-toolbar">
+      <div class="chips"><span class="chip chip-static">${items.length} 部</span></div>
+      <div class="toolbar-actions">
+        ${items.length
+          ? '<button class="icon-text-btn" type="button" data-action="clear-favorites">' + icon('trash') + '清空收藏</button>'
+          : ''}
+      </div>
+    </div>
+    ${items.length
+      ? '<div class="poster-grid">' + items.map(favoriteCardHtml).join('') + '</div>'
+      : emptyState('还没有收藏', '在影片详情页点击“收藏”，影片就会出现在这里。', 'go-home', '去首页看看', 'heart')}`;
+}
+
+function renderHistoryPage() {
+  const items = state.library.history;
+  els.view.innerHTML = `
+    <div class="page-intro">
+      <h2>观看历史</h2>
+      <p>每部影片只保留最后观看的那一集和进度，打开详情页即可继续观看。</p>
+    </div>
+    <div class="page-toolbar">
+      <div class="chips"><span class="chip chip-static">${items.length} 条</span></div>
+      <div class="toolbar-actions">
+        ${items.length
+          ? '<button class="icon-text-btn" type="button" data-action="clear-history">' + icon('trash') + '清空历史</button>'
+          : ''}
+      </div>
+    </div>
+    ${items.length
+      ? '<div class="poster-grid">' + items.map(historyCardHtml).join('') + '</div>'
+      : emptyState('还没有观看记录', '播放任意影片超过 5 秒，就会自动记录在这里。', 'go-home', '去首页看看', 'clock')}`;
+}
+
+/** 首页顶部的“继续观看”区块。 */
+function continueWatchingHtml() {
+  const all = state.library.history;
+  if (!all.length) return '';
+  return `
+    <section class="section" style="margin-top:0">
+      <div class="section-head">
+        <span class="section-bar"></span>
+        <h2>继续观看</h2>
+        <span class="section-count">${all.length} 条记录</span>
+        <div class="section-actions">
+          <button class="icon-text-btn" type="button" data-action="go-history">${icon('clock')}全部记录</button>
+        </div>
+      </div>
+      <div class="poster-grid">${all.slice(0, 6).map(historyCardHtml).join('')}</div>
     </section>`;
 }
 
@@ -1313,9 +1671,13 @@ function resetVideo() {
 
 function closePlayer() {
   if (!els.playerLayer || els.playerLayer.hidden) return;
+  reportProgress(true, false);
   destroyHls();
   resetVideo();
   currentMedia = null;
+  playContext = null;
+  pendingResume = 0;
+  lastProgressPosition = 0;
   els.playerError.hidden = true;
   els.playerLoading.hidden = true;
   els.playerLayer.classList.remove('is-open');
@@ -1325,7 +1687,7 @@ function closePlayer() {
   }, 190);
 }
 
-function playMedia(rawUrl, headersB64, label) {
+function playMedia(rawUrl, headersB64, label, resumeAt) {
   if (!rawUrl) {
     setPlayerError('服务端没有返回可播放的地址。');
     return;
@@ -1333,7 +1695,9 @@ function playMedia(rawUrl, headersB64, label) {
 
   destroyHls();
   resetVideo();
-  currentMedia = { url: rawUrl, headersB64: headersB64 || '' };
+  currentMedia = { url: rawUrl, headersB64: headersB64 || '', resumeAt: Number(resumeAt) || 0 };
+  pendingResume = Number(resumeAt) || 0;
+  lastProgressPosition = 0;
   els.playerError.hidden = true;
   setPlayerLoading(true);
   els.playerFootLabel = label || '';
@@ -1394,14 +1758,14 @@ function playMedia(rawUrl, headersB64, label) {
   if (playPromise && playPromise.catch) playPromise.catch(() => {});
 }
 
-async function startVodPlayback(vod, siteKey, lineIndex = 0, episodeIndex = 0) {
+async function startVodPlayback(vod, siteKey, lineIndex = 0, episodeIndex = 0, resumeAt = null) {
   if (!vod || !vod.id) {
     toast('缺少影片信息，无法播放', 'error');
     return;
   }
 
   const originSite = siteKey || vod.source_key || state.siteKey || '';
-  lastPlayRequest = { vod, siteKey: originSite, lineIndex, episodeIndex };
+  lastPlayRequest = { vod, siteKey: originSite, lineIndex, episodeIndex, resumeAt };
 
   openPlayer(vod.name || '正在播放', '正在获取播放地址…');
   setPlayerLoading(true);
@@ -1458,15 +1822,38 @@ async function startVodPlayback(vod, siteKey, lineIndex = 0, episodeIndex = 0) {
     if (!data || !data.url) throw new Error('未获取到播放地址');
 
     const actualLine = flags.indexOf(line);
-    state.playingEp = actualLine + ':' + episodes.indexOf(episode);
+    const actualEpisode = episodes.indexOf(episode);
+    state.playingEp = actualLine + ':' + actualEpisode;
     $$('.episode-btn').forEach((btn) => {
       const key = btn.dataset.line + ':' + btn.dataset.ep;
       btn.classList.toggle('is-playing', key === state.playingEp);
     });
 
-    playMedia(data.url, data.headers_b64 || '');
+    // 断点续播：显式传入 resumeAt 时直接使用；否则只有点的是上次那一集才自动续播
+    let resumePosition = Number(resumeAt) || 0;
+    if (resumeAt == null) {
+      const hist = historyEntry(site, vod.id);
+      if (hist && (hist.flag || '') === (line.name || '') && Number(hist.episode_index) === actualEpisode) {
+        resumePosition = Number(hist.position) || 0;
+      }
+    }
+
+    playContext = {
+      id: vod.id,
+      source_key: site,
+      source_name: target.source_name || vod.source_name || '',
+      name: target.name || vod.name || '',
+      pic: target.pic || vod.pic || '',
+      note: target.note || vod.note || '',
+      flag: line.name || '',
+      episode: episode.name || '',
+      episode_index: actualEpisode >= 0 ? actualEpisode : 0
+    };
+
+    playMedia(data.url, data.headers_b64 || '', '', resumePosition);
   } catch (err) {
     currentMedia = null;
+    playContext = null;
     setPlayerError(err && err.message ? err.message : '播放失败，请稍后重试。');
   }
 }
@@ -1482,7 +1869,7 @@ function playHero() {
 
 function retryPlayback() {
   if (currentMedia) {
-    playMedia(currentMedia.url, currentMedia.headersB64);
+    playMedia(currentMedia.url, currentMedia.headersB64, '', currentMedia.resumeAt);
     return;
   }
   if (lastPlayRequest) {
@@ -1490,7 +1877,8 @@ function retryPlayback() {
       lastPlayRequest.vod,
       lastPlayRequest.siteKey,
       lastPlayRequest.lineIndex,
-      lastPlayRequest.episodeIndex
+      lastPlayRequest.episodeIndex,
+      lastPlayRequest.resumeAt
     );
     return;
   }
@@ -1753,6 +2141,7 @@ function playLiveChannel(channel) {
   }
   openPlayer(name, channel.group || '电视直播');
   setPlayerLoading(true);
+  playContext = null;
   playMedia(url, '');
 }
 
@@ -2198,6 +2587,18 @@ function bindEvents() {
     if (!els.playerError.hidden) return;
     setPlayerLoading(false);
   });
+  els.playerVideo.addEventListener('loadedmetadata', () => {
+    const video = els.playerVideo;
+    const at = pendingResume;
+    pendingResume = 0;
+    if (at > 3 && Number.isFinite(video.duration) && at < video.duration - 3) {
+      try { video.currentTime = at; } catch (err) { /* 忽略 */ }
+      toast('已从上次观看的位置继续：' + formatClock(at), 'info');
+    }
+  });
+  els.playerVideo.addEventListener('timeupdate', onVideoTimeUpdate);
+  els.playerVideo.addEventListener('pause', () => reportProgress(true, false));
+  els.playerVideo.addEventListener('ended', () => reportProgress(true, true));
   els.playerVideo.addEventListener('waiting', () => {
     if (els.playerLayer.hidden || !els.playerError.hidden) return;
     setPlayerLoading(true);
@@ -2255,6 +2656,7 @@ function bindEvents() {
 
   window.addEventListener('hashchange', onHashChange);
   window.addEventListener('beforeunload', destroyHls);
+  window.addEventListener('pagehide', flushProgressBeacon);
 }
 
 async function onViewClick(event) {
@@ -2333,8 +2735,47 @@ async function onViewClick(event) {
 
     case 'play-detail':
       if (state.detail) {
-        startVodPlayback(state.detail, state.detailSite, state.detailLine, 0);
+        startVodPlayback(state.detail, state.detailSite, state.detailLine, 0, 0);
       }
+      break;
+
+    case 'resume': {
+      if (!state.detail) break;
+      const target = resolveResumeTarget(state.detail, state.detailSite);
+      if (!target) {
+        startVodPlayback(state.detail, state.detailSite, state.detailLine, 0, 0);
+        break;
+      }
+      startVodPlayback(state.detail, state.detailSite, target.lineIndex, target.epIndex, target.position);
+      break;
+    }
+
+    case 'toggle-fav':
+      if (state.detail) toggleFavorite(state.detail, state.detail.source_key || state.detailSite);
+      break;
+
+    case 'remove-favorite':
+      removeFavorite(target.dataset.site || '', target.dataset.id || '');
+      break;
+
+    case 'remove-history':
+      removeHistory(target.dataset.site || '', target.dataset.id || '');
+      break;
+
+    case 'clear-favorites':
+      clearFavorites();
+      break;
+
+    case 'clear-history':
+      clearHistory();
+      break;
+
+    case 'go-history':
+      navigate('#/history');
+      break;
+
+    case 'go-favorites':
+      navigate('#/favorites');
       break;
 
     case 'line': {

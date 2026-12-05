@@ -18,7 +18,7 @@ web/        QY for WEB         Rust 单文件服务端 + 内嵌网页
         ▼
 qy-movie-server.exe（tiny_http，单进程）
   ├─ /             内嵌 index.html / style.css / app.js / hls.min.js
-  ├─ /api/*        state / home / list / search / detail / resolve / live
+  ├─ /api/*        state / home / list / search / detail / resolve / live / library
   ├─ /img          图片代理（补 Referer，缓存）
   ├─ /proxy        视频代理（透传 Range / Referer / UA / Cookie）
   └─ /hls          m3u8 改写（主列表、子列表、key、分片）
@@ -29,7 +29,7 @@ TVBox / AVBox 第三方配置（type 0 / 1 / 4）
 
 - 默认监听 `0.0.0.0:8090`，启动时打印本机与局域网地址。
 - 前端为原生 HTML/CSS/JS 单页应用，内嵌 hls.js，不依赖 CDN。
-- 数据目录默认 `web-data/`（源列表、当前源）。
+- 数据目录默认 `web-data/`：`sources.json`（源列表、当前源）、`library.json`（收藏、观看历史）。
 - 服务器部署见 [`WEB_DEPLOY.md`](WEB_DEPLOY.md)。
 
 ### 请求链路
@@ -44,6 +44,17 @@ TVBox / AVBox 第三方配置（type 0 / 1 / 4）
 5. `/hls` 改写主列表/子列表/`URI="..."`/分片地址。
 6. 图片走 `/img`，服务端补站点 Referer。
 7. 首页 / 列表 / 搜索结果缺封面时，服务端用一次 `ac=detail&ids=...` 批量补齐。
+8. 收藏与历史走 `/api/library`（读）与 `/api/favorites/*`、`/api/history/*`（写），
+   写入后整体落盘到 `library.json`（先写临时文件再改名）。
+
+### 收藏 / 历史 / 断点续播
+
+- 收藏：详情页一键收藏，条目只存展示字段（不存剧集列表）。
+- 历史：播放超过 5 秒自动记录，同一影片只保留一条，置顶显示，最多 200 条。
+- 断点续播：播放器每 5 秒、暂停、播放结束、关闭播放器、页面关闭时上报进度；
+  详情页提供“继续观看”，点击同一集时也会自动从上次位置继续。
+- 线路用名称、剧集用「名称 + 下标」双保险记录，片源更新后仍能对上。
+- 桌面版与网页版共用同一套实现，数据各自独立保存在自己的数据目录。
 
 ## QY Movie 桌面版
 
