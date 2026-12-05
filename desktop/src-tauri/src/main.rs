@@ -19,6 +19,11 @@ fn data_dir() -> PathBuf {
         .join("tauri")
 }
 
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 fn main() {
     let port = free_port();
     let token = qy_movie::util::md5_hex(&format!("{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
@@ -46,6 +51,7 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![quit_app])
         .setup(move |app| {
             let url = format!("http://127.0.0.1:{}/?token={}", port, token);
             let parsed = url::Url::parse(&url).map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
