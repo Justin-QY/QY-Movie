@@ -48,14 +48,15 @@ QY for WEB 0.1.0 is running
 ## 公网访问
 
 - Caddy / Nginx 反向代理到 `127.0.0.1:8090`
-- 或 Cloudflare Tunnel（无需公网 IP），见 [`../docs/WEB_DEPLOY.md`](../docs/WEB_DEPLOY.md)
+- Docker 一键部署、systemd 守护进程：见 [`../docs/WEB_DEPLOY.md`](../docs/WEB_DEPLOY.md)
 
 ## 目录
 
 ```
-src/     Rust 核心 + Web 服务端（独立完整副本）
-ui/      内嵌网页（index.html / style.css / app.js / hls.min.js）
-assets/  图标
+src/       Rust 核心 + Web 服务端（独立完整副本）
+ui/        内嵌网页（index.html / style.css / app.js / hls.min.js / icon.png）
+deploy/    Nginx / Caddy / systemd 配置与上下线脚本
+Dockerfile, docker-compose.yml, .env.example
 ```
 
 支持 `type 0/1/4` CMS 配置；`type 3` Spider 源不支持。

@@ -1,35 +1,31 @@
+# build output
 /target
-**/*.rs.bk
-*.pdb
-/dist
-web-data*/
-qy-movie-server.exe
-qy-movie.exe
-qy-movie.ico
-qy-movie-tauri.exe
-WebView2Loader.dll
-.cloudflared-token
-.cloudflare-api-token
-src-tauri/gen
-*.res
-!assets/qy-movie.ico
-/cloudflared.exe
-/cloudflared.log
-/cloudflared.out
-/edge_now.png
-/screen_now.png
-/*.png
-!docs/screenshots/*.png
-!src-tauri/icons/*.png
-!assets/*.png
 /web/target
 /desktop/target
-/desktop/src-tauri/gen
+/dist
+*.pdb
+**/*.rs.bk
+
+# local runtime data and binaries
+/web-data*/
+/qy-movie-server.exe
+/qy-movie-tauri.exe
+/qy-movie.ico
+/WebView2Loader.dll
+/web-token.txt
 /server.log
 /server.err.log
+
+# local secrets (never commit)
+.cloudflared-token
+.cloudflare-api-token
+
+# tauri generated
+/desktop/src-tauri/gen
+*.res
+
+# android
 /android/.gradle
 /android/build
 /android/app/build
 /android/local.properties
-!desktop/src-tauri/icons/*.png
-/web-token.txt

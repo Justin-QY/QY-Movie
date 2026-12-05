@@ -3,9 +3,9 @@
 仓库包含 **三个相互独立** 的版本，各自有完整源码，可单独构建发布，彼此没有编译依赖。
 
 ```
-android/    QY for Android   Kotlin + Gradle
-desktop/    QY for Windows   Rust + Tauri 2 + WebView2
-web/        QY for WEB       Rust 单文件服务端 + 内嵌网页
+android/    QY for Android     Kotlin + Gradle
+desktop/    QY Movie 桌面版     Rust + Tauri 2 + WebView2
+web/        QY for WEB         Rust 单文件服务端 + 内嵌网页
 ```
 
 `desktop/` 与 `web/` 各自携带一份相同的 Rust 核心与网页 UI（有意复制，便于独立演进）。
@@ -19,9 +19,9 @@ web/        QY for WEB       Rust 单文件服务端 + 内嵌网页
 qy-movie-server.exe（tiny_http，单进程）
   ├─ /             内嵌 index.html / style.css / app.js / hls.min.js
   ├─ /api/*        state / home / list / search / detail / resolve / live
-  ├─ /img         图片代理（补 Referer，缓存）
-  ├─ /proxy       视频代理（透传 Range / Referer / UA / Cookie）
-  └─ /hls         m3u8 改写（主列表、子列表、key、分片）
+  ├─ /img          图片代理（补 Referer，缓存）
+  ├─ /proxy        视频代理（透传 Range / Referer / UA / Cookie）
+  └─ /hls          m3u8 改写（主列表、子列表、key、分片）
         │
         ▼
 TVBox / AVBox 第三方配置（type 0 / 1 / 4）
@@ -30,7 +30,7 @@ TVBox / AVBox 第三方配置（type 0 / 1 / 4）
 - 默认监听 `0.0.0.0:8090`，启动时打印本机与局域网地址。
 - 前端为原生 HTML/CSS/JS 单页应用，内嵌 hls.js，不依赖 CDN。
 - 数据目录默认 `web-data/`（源列表、当前源）。
-- 公网部署：Caddy / Nginx 反代或 Cloudflare Tunnel。
+- 服务器部署见 [`WEB_DEPLOY.md`](WEB_DEPLOY.md)。
 
 ### 请求链路
 
@@ -43,9 +43,9 @@ TVBox / AVBox 第三方配置（type 0 / 1 / 4）
 4. `/proxy` 透传 Range、206、Content-Range。
 5. `/hls` 改写主列表/子列表/`URI="..."`/分片地址。
 6. 图片走 `/img`，服务端补站点 Referer。
-7. 首页/列表接口缺封面时，服务端用一次 `ac=detail&ids=...` 批量补齐。
+7. 首页 / 列表 / 搜索结果缺封面时，服务端用一次 `ac=detail&ids=...` 批量补齐。
 
-## QY for Windows
+## QY Movie 桌面版
 
 ```
 Tauri 2 窗口（WebView2）
@@ -60,12 +60,12 @@ Tauri 2 窗口（WebView2）
 - 启动时选择空闲端口、生成随机 token，后台线程启动服务端，只监听 `127.0.0.1`。
 - 数据目录：`%LOCALAPPDATA%\QYMovie\tauri`。
 - 网页检测 `window.__TAURI__`，显示自定义标题栏、窗口按钮、关闭确认。
-- 界面按运行环境显示 **QY for Windows** 或 **QY for WEB**（含版本号）。
+- 页脚按运行环境显示 **QY for Windows** 或 **QY for WEB**（含版本号）。
+- 详见 [`DESKTOP.md`](DESKTOP.md)。
 
 ## QY for Android
 
-`android/` 为原生 Kotlin 工程（Gradle），可直接用 Android Studio 构建，
-与原 QY-Movie 保持一致，不依赖 Rust 端。
+`android/` 为原生 Kotlin 工程（Gradle），与原 QY-Movie 保持一致，不依赖 Rust 端。
 
 ## 模块（Rust，两套独立副本）
 

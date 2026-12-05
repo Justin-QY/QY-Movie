@@ -1,8 +1,10 @@
-' Start QY for WEB hidden and keep it running after the launcher exits.
-' The access token is read from web-token.txt (gitignored, never commit it).
+' Start QY for WEB locally (hidden window).
+' The access token is read from <repo>\web-token.txt (gitignored, never commit it).
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
-root = fso.GetParentFolderName(WScript.ScriptFullName)
+
+here = fso.GetParentFolderName(WScript.ScriptFullName)
+root = fso.GetParentFolderName(here)
 
 token = ""
 tokenFile = root & "\web-token.txt"
