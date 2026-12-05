@@ -1,87 +1,140 @@
-<div align="right">
-  <a href="skill/SKILL.md">Project Rules</a>
-</div>
+# QY MOVIE · 三端独立源码
 
-<div align="center">
-  <img src="images/avbox.svg" width="120" alt="AVBox"/>
-  <br/>
+QY MOVIE 是基于 TVBox / AVBox 配置的影视聚合播放器。仓库包含 **三个相互独立** 的版本，
+各自有完整源码，可单独构建、单独发布：
 
-# 免责声明与用户协议
+| 版本 | 目录 | 技术栈 | 适用设备 |
+| --- | --- | --- | --- |
+| **QY for Android** | [`android/`](android/) | Kotlin / Android | 安卓手机、电视盒子 |
+| **QY for Windows** | [`desktop/`](desktop/) | Rust + Tauri 2 + WebView2 | Windows 10/11 桌面 |
+| **QY for WEB** | [`web/`](web/) | Rust（单文件服务端 + 内嵌网页） | 手机、平板、电脑，浏览器直接打开 |
 
-> **重要提示**：在下载、安装或使用本软件前，请仔细阅读以下全部内容。您一旦下载、安装或使用本软件，即视为已阅读、理解并同意接受本声明的全部条款。
+> **三个版本互不依赖**：`web/` 与 `desktop/` 各自带一份完整 Rust 核心和网页 UI，
+> 可以分别修改、分别发布；`android/` 是原生 Kotlin 工程。
+> 不预置、不内置、不提供任何影视内容或解析接口，内容全部来自用户自行导入的第三方配置。
 
-## 一、软件性质
+参考与致谢：
 
-1. AVBox（AudioVideoBox）是一款开源的视频播放器框架，仅提供播放界面、源配置管理和本地播放能力。
-2. 本软件默认状态下**不预置、不内置、不提供**任何影视内容、直播频道、节目单、订阅服务或第三方解析接口。
-3. 本软件开发者不参与任何内容的制作、上传、存储、分发或运营。
+- [Justin-QY/QY-Movie](https://github.com/Justin-QY/QY-Movie)（Android，AGPL-3.0）
+- [Justin-QY/QY-MUSIC](https://github.com/Justin-QY/QY-MUSIC)（三端工程结构参考）
+- [Justin-QY/Playhub](https://github.com/Justin-QY/Playhub)（网页端聚合交互参考）
 
-## 二、第三方内容与源配置
+---
 
-1. 用户可自行添加、导入或使用第三方分享的播放源（以下简称"源"）。相关源的合法性、内容准确性和适用性由提供方和用户自行判断并承担责任。
-2. 用户通过源访问第三方网站时，网络请求由用户设备直接向目标站点发起，本软件仅做本地解析与播放展示，不对第三方内容进行修改、编辑或再分发。
-3. 任何由第三方建立或维护的源分享平台、论坛、交流群组、网站或社区，均属于独立运营的第三方，与本软件开发者无隶属关系。
+## QY for WEB（独立运行，其他设备用浏览器打开）
 
-## 三、用户行为规范
+`web/` 只有一个可执行文件，前端、HLS 播放器、代理全部内嵌，**不需要 Node、Nginx 或数据库**。
 
-用户在使用本软件时，应遵守所在国家或地区的法律法规，并承诺不得利用本软件从事以下行为：
+```powershell
+# 构建
+cargo build --release --manifest-path web\Cargo.toml
 
-1. 访问、传播或下载侵犯他人知识产权的内容；
-2. 传播淫秽色情、暴力恐怖、危害国家安全等违法信息；
-3. 破解、绕过任何正版内容的技术保护措施或付费机制；
-4. 对本软件进行逆向工程、恶意修改后用于违法用途；
-5. 其他违反法律法规或侵害他人合法权益的行为。
+# 运行：监听 0.0.0.0，局域网内手机/电脑都能打开
+.\web\target\release\qy-movie-server.exe --port 8090 --token 你的令牌
+```
 
-## 四、知识产权
+启动后控制台会直接打印地址：
 
-1. 本软件代码以 **GNU Affero General Public License v3.0（AGPL-3.0）** 开源，源代码及许可证详见仓库根目录 `LICENSE` 文件。
-2. 本软件基于以下上游项目开发，相关权利归原作者所有：
-   - [TVBoxOS](https://github.com/q215613905/TVBoxOS)
-3. 基于本软件进行二次开发或分发时，必须遵守 AGPL-3.0 许可证条款，保留原始版权声明和出处链接，并以相同许可证公开衍生作品的源代码。
-4. 本软件名称、Logo 及相关标识的权利归项目开发者所有，未经授权不得用于商业宣传或误导性使用。
+```text
+QY for WEB 0.1.0 is running
+  Local:   http://127.0.0.1:8090/?token=你的令牌
+  LAN:     http://192.168.2.102:8090/?token=你的令牌
+  手机 / 平板 / 其他电脑连同一个 Wi-Fi，用上面的 LAN 地址打开即可。
+```
 
-## 五、免责条款
+- 同一 Wi-Fi：手机/其他电脑打开 `LAN` 地址即可，无需安装 App。
+- 公网：用 Caddy / Nginx 反代，或 Cloudflare Tunnel，见 [`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md)。
+- 本仓库已配置 `movie.qyder.com`（Cloudflare Tunnel → 本机 8090），
+  启动脚本为根目录 [`start-tunnel.ps1`](start-tunnel.ps1)。
 
-1. 本软件按"现状"提供，开发者不就软件的适用性、稳定性、无错误或无中断提供任何明示或暗示的担保。
-2. 因用户自行配置第三方源或访问第三方网站而产生的任何法律纠纷、数据安全风险或经济损失，由用户及相关第三方自行承担，开发者不承担责任。
-3. 开发者不对用户使用本软件产生的任何直接或间接损失承担责任，但法律另有强制性规定的除外。
-4. 本软件内置的 EPG（电子节目指南）数据仅用于频道名称匹配，相关台标图片来源于公开网络，其权利归原权利人所有；如权利人认为侵权，请按下方通知机制联系删除。
+数据目录默认 `web-data/`，保存源列表和当前源。
 
-## 六、通知与删除（权利人投诉）
+## QY for Windows（桌面客户端）
 
-1. 如果您是某项内容的权利人，认为用户通过本软件访问的内容侵犯了您的合法权益，请通过以下方式联系开发者：
-   - 提交 GitHub Issue（标注 `[版权投诉]`）
-   - 或通过项目主页公布的联系方式
-2. 投诉时请提供：权利人身份证明、侵权内容链接或源地址、权属证明、联系方式及真实性承诺。
-3. 开发者收到有效投诉后，将在合理时间内进行核查，并对确认侵权的内置配置或相关内容采取删除、禁用等必要措施。
+`desktop/` 是 Windows 原生窗口（Tauri 2 + WebView2），内置同一套 Rust 服务端与网页 UI，
+不占用公网端口，数据保存在 `%LOCALAPPDATA%\QYMovie\tauri`。
 
-## 七、隐私与数据
+```powershell
+cargo build --release --manifest-path desktop\src-tauri\Cargo.toml
+# 产物：desktop\target\release\qy-movie-tauri.exe + WebView2Loader.dll
+```
 
-1. 本软件不收集用户的个人身份信息。播放历史、源配置、观看记录等数据仅存储在用户本地设备，不上传至任何服务器。
-2. 本软件不包含任何用户统计、埋点或广告追踪 SDK。
-3. 用户通过第三方源访问的网站可能自行收集数据，相关隐私政策由该第三方负责，与本软件无关。
+运行 `qy-movie-tauri.exe` 即可；`WebView2Loader.dll` 必须与 exe 同目录。
+无边框窗口、自定义最小化/最大化/关闭、关闭确认。
 
-## 八、其他
+## QY for Android
 
-1. 本声明的解释、效力及争议解决适用中华人民共和国法律（不含港澳台地区法律）。
-2. 如本声明部分条款被认定为无效或不可执行，不影响其余条款的效力。
-3. 开发者保留随时修订本声明的权利，修订后的声明自发布之日起生效。
+`android/` 为原 QY-Movie 安卓工程（Kotlin，Gradle）。用 Android Studio 打开 `android/`
+或执行：
 
-# 截图展示
+```bash
+cd android
+./gradlew assembleDebug
+```
 
-<table>
-  <tr>
-    <td align="center"><img src="images/1.jpg" width="270"/><br/><sub>首页</sub></td>
-    <td align="center"><img src="images/2.jpg" width="270"/><br/><sub>播放页</sub></td>
-    <td align="center"><img src="images/3.jpg" width="270"/><br/><sub>历史页</sub></td>
-    <td align="center"><img src="images/4.jpg" width="270"/><br/><sub>设置页</sub></td>
-   </tr>
-</table>
+---
 
-<p align="center">
-  <img src="images/5.jpg" alt="首页"/>
-  <br/><sub>宽屏首页</sub>
-<p align="center">
-  <img src="images/6.jpg" alt="首页"/>
-  <br/><sub>桌面端（仅支持 py 和 md5 格式的源）</sub>
-</p>
+## 一键打包（Windows）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+生成：
+
+```
+qy-movie-tauri.exe      # QY for Windows
+WebView2Loader.dll
+qy-movie-server.exe     # QY for WEB
+dist\qy-movie-0.1.0-win64.zip
+```
+
+## 支持能力
+
+- TVBox 配置：`type 0`（XML CMS）、`type 1`（JSON CMS）、`type 4`（扩展 JSON）
+- 分类、筛选、分页、首页推荐
+- 多站点并发搜索
+- 详情、多线路、剧集
+- 直链 / m3u8 播放；`/hls` 改写主列表、子列表、key、分片
+- `/proxy` / `/img` 透传 Referer、UA、Range
+- 直播：M3U / M3U8 / TXT
+- 源管理：新增、切换、刷新、删除、接口仓库展开
+- 界面：白色毛玻璃 + 深色主题，桌面与网页共用一份 UI，按运行环境显示
+  **QY for Windows** 或 **QY for WEB** 及版本号
+
+## 不支持
+
+- `type 3` Spider / JAR / JS / Python 源（含“饭太硬”等 2026 年热门配置）
+- `;pk;` 加密配置
+- 收藏、历史、断点续播（Web / Windows 版尚未实现）
+- 外挂字幕、弹幕、TMDB、DLNA
+
+> 实测记录见 [`docs/SOURCES_TEST.md`](docs/SOURCES_TEST.md)。
+
+## 目录结构
+
+```
+android/            QY for Android（Kotlin 原生工程）
+desktop/            QY for Windows
+  src/              Rust 核心 + Web 服务端
+  ui/               内嵌网页
+  src-tauri/        Tauri 窗口外壳
+  assets/           图标
+web/                QY for WEB
+  src/              Rust 核心 + Web 服务端（独立副本）
+  ui/               内嵌网页
+  assets/           图标
+docs/               文档与截图
+tools/              开发用模拟源
+build.ps1           一键打包 Windows 产物
+start-tunnel.ps1    Cloudflare Tunnel 启动脚本
+```
+
+## 免责声明
+
+本项目仅用于播放器框架与协议兼容性学习，不提供、不托管、不分发任何影视内容。
+第三方配置的合法性、稳定性与内容由提供方和使用者自行负责。
+
+## 许可证
+
+[AGPL-3.0](LICENSE)。内置 [hls.js](https://github.com/video-dev/hls.js)（Apache-2.0）。
