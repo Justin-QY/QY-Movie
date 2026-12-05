@@ -17,6 +17,9 @@ cargo build --release --manifest-path web\Cargo.toml
 # 局域网共享：手机/平板/其他电脑用浏览器打开
 .\qy-movie-server.exe --host 0.0.0.0 --port 8090 --token 你的令牌
 
+# 启动后自动打开本机浏览器
+$env:QY_OPEN=1; .\qy-movie-server.exe --port 8090 --token 你的令牌
+
 # 只允许本机
 .\qy-movie-server.exe --host 127.0.0.1 --port 8090
 ```

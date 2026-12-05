@@ -94,6 +94,7 @@ dist\qy-movie-0.1.0-win64.zip
 - TVBox 配置：`type 0`（XML CMS）、`type 1`（JSON CMS）、`type 4`（扩展 JSON）
 - 分类、筛选、分页、首页推荐
 - 多站点并发搜索
+- 搜索结果聚合：同名影片自动合并，标注可用源数量
 - 详情、多线路、剧集
 - 直链 / m3u8 播放；`/hls` 改写主列表、子列表、key、分片
 - `/proxy` / `/img` 透传 Referer、UA、Range

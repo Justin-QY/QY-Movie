@@ -198,6 +198,14 @@ pub fn run_with(config: ServerConfig) -> anyhow::Result<()> {
     }
     println!("Data directory: {}", data_dir.display());
 
+    #[cfg(windows)]
+    if std::env::var("QY_OPEN").is_ok() {
+        let url = format!("http://127.0.0.1:{}/{}", port, query);
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn();
+    }
+
     for request in server.incoming_requests() {
         let state = state.clone();
         thread::spawn(move || {

@@ -770,6 +770,7 @@ function posterCardHtml(vod) {
              aria-label="查看 ${esc(vod.name || '影片')} 详情">
       <div class="poster-thumb">
         <img src="${esc(imgUrl(site, vod.pic))}" alt="${esc(vod.name || '')}" loading="lazy" decoding="async">
+        ${(vod.merged_count || 1) > 1 ? '<span class="poster-merged">' + vod.merged_count + ' 源</span>' : ''}
         ${vod.note ? '<span class="poster-note">' + esc(vod.note) + '</span>' : ''}
       </div>
       <div class="poster-info">
@@ -904,7 +905,7 @@ async function performSearch(q) {
   const nav = navSeq;
   const seq = ++searchSeq;
   state.searchQ = q;
-  state.searchTab = 'all';
+  state.searchTab = 'merge';
   state.searchError = '';
   state.searchLoading = true;
   els.view.innerHTML = searchSkeletonHtml(q);
@@ -954,7 +955,9 @@ function renderSearchResults() {
   const data = state.search || { groups: [], errors: [] };
   const groups = Array.isArray(data.groups) ? data.groups : [];
   const total = groups.reduce((sum, group) => sum + ((group.items && group.items.length) || 0), 0);
+  const merged = mergeSearchGroups(groups);
   const tabs = [
+    { key: 'merge', label: '聚合', count: merged.length },
     { key: 'all', label: '全部', count: total },
     ...groups.map((group, index) => ({
       key: String(index),
@@ -963,7 +966,7 @@ function renderSearchResults() {
     }))
   ];
 
-  if (!tabs.some((tab) => tab.key === state.searchTab)) state.searchTab = 'all';
+  if (!tabs.some((tab) => tab.key === state.searchTab)) state.searchTab = 'merge';
   const visibleGroups = state.searchTab === 'all'
     ? groups
     : [groups[toInt(state.searchTab, 0)]].filter(Boolean);
@@ -990,11 +993,63 @@ function renderSearchResults() {
     html += emptyState('没有找到相关结果', '换个关键词试试，或确认当前片源的站点是否支持搜索。', 'refresh-search', '重新搜索', 'search');
   }
 
-  visibleGroups.forEach((group) => {
-    html += searchGroupHtml(group);
-  });
+  if (state.searchTab === 'merge') {
+    if (merged.length) {
+      html += `
+        <section class="search-group">
+          <div class="group-head">
+            <span class="section-bar"></span>
+            <h3>聚合结果</h3>
+            <span class="section-count">${merged.length} 部 · 同名影片已合并</span>
+          </div>
+          <div class="poster-grid">${merged.map(posterCardHtml).join('')}</div>
+        </section>`;
+    }
+  } else {
+    visibleGroups.forEach((group) => {
+      html += searchGroupHtml(group);
+    });
+  }
 
   els.view.innerHTML = html;
+}
+
+function searchTitleKey(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[\s\-_:：·.,，。!！?？'"“”‘’()（）\[\]【】]/g, '');
+}
+
+function mergeSearchGroups(groups) {
+  const map = new Map();
+  const out = [];
+  groups.forEach((group) => {
+    const sourceKey = group.source_key || '';
+    const sourceName = group.source_name || sourceKey;
+    (group.items || []).forEach((item) => {
+      const key = searchTitleKey(item.name);
+      const source = { key: item.source_key || sourceKey, name: sourceName };
+      if (!key) {
+        out.push({ ...item, source_key: source.key, merged_count: 1, merged_sources: [source] });
+        return;
+      }
+      const hit = map.get(key);
+      if (hit) {
+        hit.merged_count += 1;
+        hit.merged_sources.push(source);
+      } else {
+        const vod = {
+          ...item,
+          source_key: source.key,
+          merged_count: 1,
+          merged_sources: [source]
+        };
+        map.set(key, vod);
+        out.push(vod);
+      }
+    });
+  });
+  return out;
 }
 
 function searchErrorsHtml(errors) {
