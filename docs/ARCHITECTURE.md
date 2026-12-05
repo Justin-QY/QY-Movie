@@ -1,78 +1,83 @@
 # 架构说明
 
-QY MOVIE 现在只有两条运行形态，**共用同一份 Rust 核心和 Web UI**：
+仓库包含 **三个相互独立** 的版本，各自有完整源码，可单独构建发布，彼此没有编译依赖。
 
 ```
-┌──────────────────────────────┐
-│ Tauri 2 桌面窗口 (WebView2)   │
-│  └─ http://127.0.0.1:<port>  │
-└──────────────┬───────────────┘
-               │ 内嵌
-┌──────────────▼───────────────┐
-│ qy-movie-server (tiny_http)  │
-│  /api/*  /proxy  /hls        │
-└──────────────┬───────────────┘
-               │
-┌──────────────▼───────────────┐
-│ qy-core                      │
-│  config / source / live      │
-│  net / model / util          │
-└──────────────────────────────┘
-
-浏览器 ── HTTP/HTTPS ──> qy-movie-server（同一套 Web UI）
+android/    QY for Android   Kotlin + Gradle
+desktop/    QY for Windows   Rust + Tauri 2 + WebView2
+web/        QY for WEB       Rust 单文件服务端 + 内嵌网页
 ```
 
-## 模块
+`desktop/` 与 `web/` 各自携带一份相同的 Rust 核心与网页 UI（有意复制，便于独立演进）。
+
+## QY for WEB
+
+```
+浏览器（手机 / 平板 / 电脑）
+        │ HTTP/HTTPS
+        ▼
+qy-movie-server.exe（tiny_http，单进程）
+  ├─ /             内嵌 index.html / style.css / app.js / hls.min.js
+  ├─ /api/*        state / home / list / search / detail / resolve / live
+  ├─ /img         图片代理（补 Referer，缓存）
+  ├─ /proxy       视频代理（透传 Range / Referer / UA / Cookie）
+  └─ /hls         m3u8 改写（主列表、子列表、key、分片）
+        │
+        ▼
+TVBox / AVBox 第三方配置（type 0 / 1 / 4）
+```
+
+- 默认监听 `0.0.0.0:8090`，启动时打印本机与局域网地址。
+- 前端为原生 HTML/CSS/JS 单页应用，内嵌 hls.js，不依赖 CDN。
+- 数据目录默认 `web-data/`（源列表、当前源）。
+- 公网部署：Caddy / Nginx 反代或 Cloudflare Tunnel。
+
+### 请求链路
+
+1. 页面调用 `/api/state`、`/api/home`、`/api/list`、`/api/search`、`/api/detail`。
+2. 服务端从当前活动配置取 `Site`，交给 `SourceClient`。
+3. 播放前调用 `/api/resolve`：
+   - 直链 → `/proxy` 或 `/hls`
+   - `/share/<hash>` 播放页 → 服务端抽取页面内嵌 m3u8
+   - 网页解析 → 返回 `is_page`，前端新标签打开
+4. `/proxy` 透传 Range、206、Content-Range。
+5. `/hls` 改写主列表/子列表/`URI="..."`/分片地址。
+6. 图片走 `/img`，服务端补站点 Referer。
+7. 首页/列表接口缺封面时，服务端用一次 `ac=detail&ids=...` 批量补齐。
+
+## QY for Windows
+
+```
+Tauri 2 窗口（WebView2）
+        │ 加载 http://127.0.0.1:<随机端口>/?token=...
+        ▼
+内嵌 qy-movie-server（同一套 Rust 核心 + Web UI）
+        │
+        ▼
+第三方配置
+```
+
+- 启动时选择空闲端口、生成随机 token，后台线程启动服务端，只监听 `127.0.0.1`。
+- 数据目录：`%LOCALAPPDATA%\QYMovie\tauri`。
+- 网页检测 `window.__TAURI__`，显示自定义标题栏、窗口按钮、关闭确认。
+- 界面按运行环境显示 **QY for Windows** 或 **QY for WEB**（含版本号）。
+
+## QY for Android
+
+`android/` 为原生 Kotlin 工程（Gradle），可直接用 Android Studio 构建，
+与原 QY-Movie 保持一致，不依赖 Rust 端。
+
+## 模块（Rust，两套独立副本）
 
 | 模块 | 职责 |
 | --- | --- |
-| `model.rs` | 站点、影片、剧集、解析器、直播、历史等类型 |
+| `model.rs` | 站点、影片、剧集、解析器、直播等类型 |
 | `config.rs` | TVBox JSON 配置、接口仓库、本地文件 |
 | `net.rs` | reqwest 客户端、UA、UTF-8/GBK、URL 拼接 |
-| `source.rs` | XML / JSON CMS（type 0/1/4）、搜索、详情、播放解析 |
+| `source.rs` | XML / JSON CMS（type 0/1/4）、搜索、详情、播放解析、播放页抽取、封面补齐 |
 | `live.rs` | M3U / TXT 直播源 |
 | `server.rs` | Web API、源管理、图片/视频代理、HLS 改写 |
 | `util.rs` | MD5、时间格式、URL、媒体判断 |
-| `web/` | 单页应用，Tauri 与浏览器共用 |
-| `src-tauri/` | 启动内嵌 server，创建无边框窗口 |
-
-## 请求链路
-
-1. 页面调用 `/api/state`、`/api/home`、`/api/list`、`/api/search`、`/api/detail`。
-2. 服务端从当前活动配置里取 `Site`，交给 `SourceClient`。
-3. 播放前调用 `/api/resolve`：
-   - 直链 → `/proxy` 或 `/hls`
-   - 网页解析 → 返回 `is_page`，前端新标签打开
-4. `/proxy`：
-   - 透传 Referer / UA / Cookie 等请求头
-   - 透传 Range、206、Content-Range
-5. `/hls`：
-   - 改写主列表/子列表/`URI="..."`/分片地址
-   - 分片继续走 `/proxy`
-6. 图片走 `/img`，服务端补站点 Referer。
-
-## Tauri 启动
-
-`src-tauri/src/main.rs`：
-
-1. 选择空闲端口，生成随机 token；
-2. 在后台线程启动 `qy_movie::server::run_with`；
-3. 等待端口可连接；
-4. 用 `WebviewWindowBuilder` 创建无边框窗口，加载
-   `http://127.0.0.1:<port>/?token=...`；
-5. 网页检测 `window.__TAURI__`，显示自定义标题栏与窗口按钮；
-6. 关闭时 `onCloseRequested` 阻止默认关闭，弹出自定义确认框。
-
-内嵌服务只监听 `127.0.0.1`，数据目录：
-
-```
-%LOCALAPPDATA%\QYMovie\tauri\sources.json
-```
-
-## Web 部署
-
-`qy-movie-server` 绑定 `0.0.0.0:8090`（可配置），由 Caddy/Nginx/Cloudflare Tunnel
-暴露 HTTPS 域名。源配置保存在 `web-data/sources.json`。
 
 ## 兼容性
 

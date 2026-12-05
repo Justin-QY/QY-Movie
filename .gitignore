@@ -22,3 +22,13 @@ src-tauri/gen
 !docs/screenshots/*.png
 !src-tauri/icons/*.png
 !assets/*.png
+/web/target
+/desktop/target
+/desktop/src-tauri/gen
+/server.log
+/server.err.log
+/android/.gradle
+/android/build
+/android/app/build
+/android/local.properties
+!desktop/src-tauri/icons/*.png
