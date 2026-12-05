@@ -2530,6 +2530,10 @@ async function initTauriShell() {
   if (exitBtn) {
     exitBtn.addEventListener('click', async () => {
       allowClose = true;
+      const core = api && api.core;
+      if (core && core.invoke) {
+        try { await core.invoke('quit_app'); return; } catch (err) { /* fall through */ }
+      }
       try { await appWindow.destroy(); } catch (err) { try { await appWindow.close(); } catch (e) {} }
     });
   }
