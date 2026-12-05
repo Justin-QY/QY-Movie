@@ -1,9 +1,9 @@
 # 网页版部署指南
 
-网页版是同一个 Rust 项目里的第二个程序：`qy-movie-server`。
+网页版是独立目录 `web/`：一个 `qy-movie-server` 可执行文件，自带 Rust 服务端与网页 UI。
 
-- 服务端复用桌面版的配置 / 源协议 / 直播 / 搜索逻辑；
-- 前端是 `web/` 下的原生 HTML/CSS/JS，通过浏览器访问；
+- 独立构建、独立发布，不依赖桌面版；
+- 前端是 `web/ui/` 下的原生 HTML/CSS/JS，通过浏览器访问；
 - 支持在网页里**新增、切换、刷新、删除源**；
 - 播放使用浏览器 `<video>` + hls.js，服务端提供 `/proxy` 和 `/hls` 代理（解决 Referer、UA、CORS、Range、HLS 改写）。
 - 播放页内置本地 `hls.js`（`/hls.min.js`），不依赖外网 CDN。
@@ -13,9 +13,9 @@
 ## 1. 构建
 
 ```powershell
-cargo build --release --bin qy-movie-server
+cargo build --release --manifest-path web\Cargo.toml
 # 产物
-target\release\qy-movie-server.exe
+web\target\release\qy-movie-server.exe
 ```
 
 也可以继续用 `build.ps1`，打包时会把 server 放进 `dist`（见文末）。
@@ -33,7 +33,13 @@ http://127.0.0.1:8090/?token=换成你的访问令牌
 ```
 
 令牌会保存到 localStorage，并从地址栏移除；之后直接访问 `http://127.0.0.1:8090/` 即可。
-同一局域网设备可用 `http://<本机局域网IP>:8090/?token=...` 访问（需放行 Windows 防火墙端口）。
+启动时控制台会直接打印本机和局域网地址，手机/平板/其他电脑连同一个 Wi-Fi，
+打开 `LAN` 地址即可使用（需放行 Windows 防火墙端口）。
+
+```powershell
+# 管理员 PowerShell：放行 8090 入站（仅建议在可信局域网）
+netsh advfirewall firewall add rule name="QY for WEB 8090" dir=in action=allow protocol=TCP localport=8090
+```
 
 - `--token` 为空时站点公开；**放到公网必须设置 token**。
 - 首次进入「源管理」添加 TVBox 配置 URL，或直接粘贴 JSON；添加时可勾选「立即切换」。
