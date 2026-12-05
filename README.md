@@ -137,6 +137,20 @@ http://127.0.0.1:8090/?token=你的访问令牌
 
 详见 [`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md)。
 
+### 已配置的 Cloudflare Tunnel（本机）
+
+隧道 `qy-movie` → `movie.qyder.com` → `http://127.0.0.1:8090`。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1
+```
+
+`start-tunnel.ps1` 会自动拉起 Web 服务端和 cloudflared；`run-tunnel.vbs` 已放入
+当前用户的「启动」文件夹，登录 Windows 后自动运行。
+
+> 本机 DNS 会拒绝 SRV 查询，因此启动参数固定为
+> `--region us --edge-ip-version 4`，否则 cloudflared 无法连接边缘节点。
+
 ## 配置格式
 
 支持标准 TVBox JSON，例如：

@@ -13,3 +13,12 @@ WebView2Loader.dll
 src-tauri/gen
 *.res
 !assets/qy-movie.ico
+/cloudflared.exe
+/cloudflared.log
+/cloudflared.out
+/edge_now.png
+/screen_now.png
+/*.png
+!docs/screenshots/*.png
+!src-tauri/icons/*.png
+!assets/*.png
