@@ -56,7 +56,7 @@ fn main() {
             let url = format!("http://127.0.0.1:{}/?token={}", port, token);
             let parsed = url::Url::parse(&url).map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(parsed))
-                .title("QY for Windows")
+                .title("QY Movie 桌面版")
                 .inner_size(1280.0, 840.0)
                 .min_inner_size(1000.0, 640.0)
                 .decorations(false)
