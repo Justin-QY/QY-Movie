@@ -1,0 +1,22 @@
+[Unit]
+Description=QY for WEB
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qyweb
+Group=qyweb
+WorkingDirectory=/opt/qy-web
+ExecStart=/opt/qy-web/qy-movie-server --host 127.0.0.1 --port 8090
+Restart=always
+RestartSec=3
+Environment=QY_TOKEN=change-me
+Environment=QY_DATA_DIR=/opt/qy-web/data
+
+# 让 Caddy/Nginx 反代 127.0.0.1:8090
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

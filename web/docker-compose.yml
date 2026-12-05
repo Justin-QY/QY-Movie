@@ -1,0 +1,17 @@
+services:
+  qy-web:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    image: qy-movie-web:0.1.0
+    container_name: qy-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      QY_HOST: 0.0.0.0
+      QY_PORT: "8090"
+      QY_TOKEN: "${QY_TOKEN:?请在 .env 中设置 QY_TOKEN}"
+      QY_DATA_DIR: /data
+    volumes:
+      - ./data:/data
