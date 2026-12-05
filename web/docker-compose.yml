@@ -11,7 +11,7 @@ services:
     environment:
       QY_HOST: 0.0.0.0
       QY_PORT: "8090"
-      QY_TOKEN: "${QY_TOKEN:?请在 .env 中设置 QY_TOKEN}"
+      QY_TOKEN: "${QY_TOKEN:-}"
       QY_DATA_DIR: /data
     volumes:
       - ./data:/data
