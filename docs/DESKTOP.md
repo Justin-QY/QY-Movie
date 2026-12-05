@@ -1,18 +1,17 @@
-# QY for Windows（Tauri 桌面外壳）
+# QY Movie 桌面版（Tauri）
 
 `desktop/` 是独立的 Windows 桌面版：Rust + Tauri 2 + WebView2，内置一份完整的
 Rust 服务端和网页 UI，不依赖 `web/` 目录。
 
-## 当前状态
+## 功能
 
 - 启动时自动启动内嵌服务端（仅监听 `127.0.0.1`，随机端口 + 随机 token）
 - WebView2 加载 `http://127.0.0.1:<port>/?token=...`
-- 无边框窗口 + 自定义标题栏
-- 自绘最小化 / 最大化·还原 / 关闭按钮
+- 无边框窗口 + 自定义标题栏（最小化 / 最大化 / 关闭）
 - 标题栏拖动、边缘缩放
 - 关闭确认（退出 / 取消）
 - 源管理、搜索、详情、播放、直播全部可用
-- 界面显示 **QY for Windows · v0.1.0**
+- 窗口标题 **QY Movie 桌面版**，页脚显示 **QY for Windows · v0.1.0**
 
 ## 构建与运行
 
@@ -46,24 +45,30 @@ desktop\target\release\WebView2Loader.dll
 | --- | --- |
 | `desktop/src/` | Rust 核心 + Web 服务端（独立副本） |
 | `desktop/ui/` | 内嵌网页（index.html / style.css / app.js / hls.min.js） |
-| `desktop/src-tauri/src/main.rs` | 约 80 行窗口外壳 |
+| `desktop/src-tauri/src/main.rs` | 窗口外壳 |
 | `desktop/src-tauri/tauri.conf.json` | Tauri 配置（`frontendDist: ../ui`） |
-| `desktop/src-tauri/capabilities/` | 窗口权限 |
+| `desktop/src-tauri/capabilities/default.json` | 窗口权限 + 本地来源白名单 |
+| `desktop/assets/` | 图标 |
+
+## 窗口 API 权限
+
+窗口加载的是 `http://127.0.0.1:<port>`，对 Tauri 属于远程来源，
+必须显式放行才能调用窗口 API（最小化、最大化、关闭）：
+
+```json
+"remote": { "urls": ["http://127.0.0.1:*"] }
+```
 
 ## 与完整桌面版的差距
 
-Tauri 版目前依赖网页版 API，所以还缺：
-
-- 收藏
-- 历史 / 断点续播
+- 收藏、历史 / 断点续播
 - mpv 播放（可选）
 - 本地文件、字幕等桌面能力
 - 系统托盘 / 开机自启 / 安装包
 
 ## 构建安装包
 
-当前 `tauri.conf.json` 里 `bundle.active = false`，只生成 exe。要生成 NSIS/MSI 安装包需要
-安装 Tauri CLI 后运行：
+当前 `tauri.conf.json` 里 `bundle.active = false`，只生成 exe。生成 NSIS/MSI 需要 Tauri CLI：
 
 ```powershell
 cargo install tauri-cli --version "^2"

@@ -1,4 +1,4 @@
-# QY for Windows
+# QY Movie 桌面版
 
 Windows 桌面客户端：Rust + Tauri 2 + WebView2，无边框窗口，内置 Rust 服务端与网页 UI。
 **完全独立**，不依赖 `web/` 或 `android/`。
@@ -30,7 +30,7 @@ desktop\target\release\WebView2Loader.dll
 - 关闭前确认（退出 / 取消）
 - 标题栏拖动、窗口边缘缩放
 - 数据目录：`%LOCALAPPDATA%\QYMovie\tauri`
-- 界面显示 **QY for Windows · v0.1.0**
+- 窗口标题 **QY Movie 桌面版**，页脚显示 **QY for Windows · v0.1.0**
 
 ## 目录
 
@@ -40,6 +40,8 @@ ui/             内嵌网页
 src-tauri/      Tauri 窗口外壳（Cargo.toml / tauri.conf.json / capabilities）
 assets/         图标
 ```
+
+更多说明见 [`../docs/DESKTOP.md`](../docs/DESKTOP.md)。
 
 ## 参考
 
