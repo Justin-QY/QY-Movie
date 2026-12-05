@@ -15,14 +15,16 @@ QY MOVIE 是基于 TVBox / AVBox 配置的影视聚合播放器。仓库包含 *
 
 ## 在线访问
 
-QY for WEB 已部署在服务器：
+QY for WEB 已部署在服务器，直接打开即可：
 
 ```
-https://movie.qyder.com/?token=你的访问令牌
+https://movie.qyder.com
 ```
 
-首次打开后令牌会保存在浏览器，后续直接访问域名即可。部署方式见
-[`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md)。
+> 当前为公开访问（未启用令牌）。如需限制访问，在服务器 `web/.env` 设置
+> `QY_TOKEN=你的令牌` 后重启容器即可。
+
+部署方式见 [`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md)。
 
 参考与致谢：
 

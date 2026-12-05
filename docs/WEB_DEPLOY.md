@@ -211,7 +211,7 @@ dist\qy-movie-0.1.0-win64.zip
 | 监听 | 127.0.0.1:8090（仅本机，公网走 Nginx 443） |
 | 数据 | /opt/qy-movie/web/data |
 
-访问 `https://movie.qyder.com/?token=你的令牌`，首次打开后令牌会保存在浏览器。
+访问 `https://movie.qyder.com/`（当前未启用令牌，公开访问）。如需限制访问，在 `/opt/qy-movie/web/.env` 设置 `QY_TOKEN=你的令牌` 后重启容器。
 
 > 该服务器位于海外，部分国内 CDN（例如「优质资源」使用的 yzzy31）会按地区拒绝，
 > 实测「猫眼资源」等可以正常播放；在站点下拉框里切换片源即可。

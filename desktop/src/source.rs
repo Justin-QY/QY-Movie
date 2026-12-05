@@ -136,7 +136,7 @@ impl SourceClient {
             .filter(|id| !id.trim().is_empty())
             .take(50)
             .collect();
-        if missing.len() < 3 {
+        if missing.is_empty() {
             return;
         }
         let url = build_url(
