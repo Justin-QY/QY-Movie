@@ -1,0 +1,41 @@
+name: Build QY for WEB (Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            web/target
+          key: ${{ runner.os }}-web-${{ hashFiles('web/Cargo.lock') }}
+
+      - name: Build
+        run: cargo build --release --manifest-path web/Cargo.toml
+
+      - name: Package
+        run: |
+          mkdir -p out
+          cp web/target/release/qy-movie-server out/
+          cp web/README.md out/
+          cp LICENSE out/
+          cp -r web/ui/HLS-LICENSE.txt out/ 2>/dev/null || true
+          tar -czf qy-movie-web-linux-x86_64.tar.gz -C out .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qy-movie-web-linux-x86_64
+          path: qy-movie-web-linux-x86_64.tar.gz

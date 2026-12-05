@@ -1,0 +1,15 @@
+# QY for WEB - Caddy reverse proxy example
+# 1. Replace movie.example.com with your domain
+# 2. Point the domain's DNS A/AAAA record to this server
+# 3. caddy run --config Caddyfile
+
+movie.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8090 {
+        # 视频代理 / HLS 分片可能较大，放宽超时
+        transport http {
+            read_timeout 10m
+            write_timeout 10m
+        }
+    }
+}

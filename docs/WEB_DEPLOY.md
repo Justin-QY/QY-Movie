@@ -102,6 +102,51 @@ server {
 }
 ```
 
+### 方案 D：Docker（推荐，服务器部署）
+
+仓库自带 `web/Dockerfile` 和 `web/docker-compose.yml`：
+
+```bash
+cd web
+echo "QY_TOKEN=换成你的令牌" > .env
+docker compose up -d --build
+```
+
+映射关系：`127.0.0.1:8090 -> 容器 8090`，数据持久化在 `web/data/`。
+然后用 Caddy / Nginx 反代到 `127.0.0.1:8090`，或直接改 compose 的端口映射。
+
+### 方案 E：Linux 服务器 + systemd
+
+1. 从 GitHub Actions 的 `Build QY for WEB (Linux)` 下载
+   `qy-movie-web-linux-x86_64.tar.gz`，解压到 `/opt/qy-web/`。
+2. 安装服务：
+
+```bash
+sudo useradd -r -s /usr/sbin/nologin qyweb || true
+sudo mkdir -p /opt/qy-web
+sudo tar -xzf qy-movie-web-linux-x86_64.tar.gz -C /opt/qy-web
+sudo chown -R qyweb:qyweb /opt/qy-web
+
+sudo cp web/deploy/qy-web.service /etc/systemd/system/
+sudo sed -i 's/change-me/你的令牌/' /etc/systemd/system/qy-web.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now qy-web
+```
+
+3. 反代：把 `web/deploy/Caddyfile` 或 `web/deploy/nginx.conf` 里的
+   `movie.example.com` 换成你的域名，DNS A 记录指向服务器 IP。
+
+```bash
+sudo caddy run --config /etc/caddy/Caddyfile
+# 或
+sudo cp web/deploy/nginx.conf /etc/nginx/sites-available/qy-web
+sudo ln -s /etc/nginx/sites-available/qy-web /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+之后其他人直接访问 `https://movie.example.com/?token=你的令牌` 即可，
+首次打开后令牌会保存在浏览器里，后续只需访问域名。
+
 ## 4. 开机自启（Windows）
 
 ### NSSM
@@ -129,7 +174,7 @@ nssm start QYMovieWeb
 ## 6. 网页功能
 
 - 首页：站点切换、分类、筛选、推荐、海报网格、加载更多
-- 搜索：跨站并发搜索、按站点分组、失败提示
+- 搜索：跨站并发搜索、按站点分组、失败提示、同名影片聚合（标注可用源数量）
 - 详情：线路、剧集、简介
 - 播放：浏览器内 `<video>` + hls.js；解析页会在新标签打开
 - 直播：M3U/TXT 源、分组、频道筛选
