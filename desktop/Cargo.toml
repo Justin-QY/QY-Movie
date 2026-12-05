@@ -4,15 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "QY for Windows - Tauri desktop video aggregator (TVBox/AVBox compatible)"
 license = "AGPL-3.0"
-default-run = "qy-movie-server"
 
 [lib]
 name = "qy_movie"
 path = "src/lib.rs"
-
-[[bin]]
-name = "qy-movie-server"
-path = "src/bin/qy-movie-server.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
