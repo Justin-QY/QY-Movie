@@ -197,3 +197,21 @@ nssm start QYMovieWeb
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 dist\qy-movie-0.1.0-win64.zip
 ```
+
+## 9. 线上部署记录
+
+当前 QY for WEB 已部署在一台 Ubuntu 24.04 (arm64) 服务器：
+
+| 项目 | 值 |
+| --- | --- |
+| 域名 | https://movie.qyder.com |
+| 反向代理 | Nginx（/www/server/panel/vhost/nginx/movie.qyder.com.conf） |
+| 证书 | Let's Encrypt（acme.sh，自动续期） |
+| 应用 | Docker Compose（/opt/qy-movie/web） |
+| 监听 | 127.0.0.1:8090（仅本机，公网走 Nginx 443） |
+| 数据 | /opt/qy-movie/web/data |
+
+访问 `https://movie.qyder.com/?token=你的令牌`，首次打开后令牌会保存在浏览器。
+
+> 该服务器位于海外，部分国内 CDN（例如「优质资源」使用的 yzzy31）会按地区拒绝，
+> 实测「猫眼资源」等可以正常播放；在站点下拉框里切换片源即可。

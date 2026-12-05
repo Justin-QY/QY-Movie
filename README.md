@@ -13,6 +13,17 @@ QY MOVIE 是基于 TVBox / AVBox 配置的影视聚合播放器。仓库包含 *
 > 可以分别修改、分别发布；`android/` 是原生 Kotlin 工程。
 > 不预置、不内置、不提供任何影视内容或解析接口，内容全部来自用户自行导入的第三方配置。
 
+## 在线访问
+
+QY for WEB 已部署在服务器：
+
+```
+https://movie.qyder.com/?token=你的访问令牌
+```
+
+首次打开后令牌会保存在浏览器，后续直接访问域名即可。部署方式见
+[`docs/WEB_DEPLOY.md`](docs/WEB_DEPLOY.md)。
+
 参考与致谢：
 
 - [Justin-QY/QY-Movie](https://github.com/Justin-QY/QY-Movie)（Android，AGPL-3.0）
