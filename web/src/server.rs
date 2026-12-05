@@ -617,7 +617,11 @@ fn handle(mut request: Request, state: Arc<WebState>) -> anyhow::Result<()> {
                     let http = http.clone();
                     let kw = keyword.clone();
                     set.spawn(async move {
-                        let res = SourceClient::new(http).search(&site, &kw).await;
+                        let client = SourceClient::new(http);
+                        let mut res = client.search(&site, &kw).await;
+                        if let Ok(items) = res.as_mut() {
+                            client.enrich_pics(&site, items).await;
+                        }
                         (site, res)
                     });
                 }
