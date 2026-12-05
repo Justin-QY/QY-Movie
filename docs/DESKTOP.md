@@ -11,6 +11,7 @@ Rust 服务端和网页 UI，不依赖 `web/` 目录。
 - 标题栏拖动、边缘缩放
 - 关闭确认（退出 / 取消）
 - 源管理、搜索、详情、播放、直播全部可用
+- 收藏、观看历史、断点续播（进度保存在服务端数据目录）
 - 窗口标题 **QY Movie 桌面版**，页脚显示 **QY for Windows · v0.1.0**
 
 ## 构建与运行
@@ -34,7 +35,8 @@ desktop\target\release\WebView2Loader.dll
 数据目录：
 
 ```
-%LOCALAPPDATA%\QYMovie\tauri\sources.json
+%LOCALAPPDATA%\QYMovie\tauri\sources.json    片源列表与当前源
+%LOCALAPPDATA%\QYMovie\tauri\library.json    收藏与观看历史（含播放进度）
 ```
 
 与网页版 (`web-data`) 的数据互相独立。

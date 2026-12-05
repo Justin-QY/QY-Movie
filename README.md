@@ -93,6 +93,7 @@ dist\qy-movie-0.1.0-win64.zip
 - 多站点并发搜索
 - 搜索结果聚合：同名影片自动合并，标注可用源数量
 - 详情、多线路、剧集
+- 收藏、观看历史、断点续播：进度保存在服务端，同一影片只保留最后观看的一集和位置
 - 直链 / m3u8 播放；`/hls` 改写主列表、子列表、key、分片
 - `/proxy` / `/img` 透传 Referer、UA、Range
 - 直播：M3U / M3U8 / TXT
@@ -104,7 +105,7 @@ dist\qy-movie-0.1.0-win64.zip
 
 - `type 3` Spider / JAR / JS / Python 源（含“饭太硬”等 2026 年热门配置）
 - `;pk;` 加密配置
-- 收藏、历史、断点续播
+- 多设备账号同步（收藏 / 历史目前只保存在当前服务的数据目录）
 - 外挂字幕、弹幕、TMDB、DLNA
 
 > 公开配置兼容性实测见 [`docs/SOURCES_TEST.md`](docs/SOURCES_TEST.md)。

@@ -1836,6 +1836,95 @@ code {
   border-color: transparent;
 }
 
+.episode-btn.is-watched {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-color: var(--primary-ring);
+}
+
+.episode-btn.is-playing.is-watched {
+  color: #fff;
+  background: linear-gradient(135deg, #4b8df8, #2f76ef);
+  border-color: transparent;
+}
+
+/* ---------- 收藏 / 历史 ---------- */
+
+.btn.is-active {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-color: var(--primary-ring);
+}
+
+.detail-resume {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.card-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(17, 28, 48, .62);
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 8px;
+  opacity: 0;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity .18s ease, background .18s ease, transform .18s ease;
+}
+
+.card-remove svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.poster-card:hover .card-remove,
+.poster-card:focus-within .card-remove {
+  opacity: 1;
+}
+
+.card-remove:hover {
+  background: rgba(229, 72, 77, .85);
+  transform: scale(1.06);
+}
+
+.poster-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 4px;
+  background: rgba(9, 18, 34, .45);
+}
+
+.poster-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #4b8df8, #60a5fa);
+}
+
+@media (hover: none) {
+  .card-remove {
+    opacity: 1;
+  }
+}
+
 /* ---------- 直播 ---------- */
 
 .live-toolbar {

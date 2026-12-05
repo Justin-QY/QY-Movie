@@ -287,23 +287,50 @@ impl ParsedConfig {
     }
 }
 
-/// A history record, persisted between launches.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+/// 收藏条目。只保存展示需要的字段，剧集列表在打开详情时重新拉取。
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Favorite {
+    pub id: String,
+    pub source_key: String,
+    pub source_name: String,
+    pub name: String,
+    pub pic: String,
+    pub note: String,
+    /// 收藏时间（毫秒时间戳）。
+    pub added: i64,
+}
+
+impl Favorite {
+    pub fn key(&self) -> String {
+        format!("{}::{}", self.source_key, self.id)
+    }
+}
+
+/// 观看历史 / 断点续播条目。同一影片只保留一条，记录最后看的那一集和进度。
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct HistoryEntry {
-    pub vod: Vod,
-    pub flag_index: usize,
+    pub id: String,
+    pub source_key: String,
+    pub source_name: String,
+    pub name: String,
+    pub pic: String,
+    pub note: String,
+    /// 播放线路名。用名称而不是下标，片源更新后仍然能对上。
+    pub flag: String,
+    /// 剧集名。
+    pub episode: String,
     pub episode_index: usize,
+    /// 已播放到的位置（秒）。
     pub position: f64,
+    /// 总时长（秒），0 表示未知。
     pub duration: f64,
+    /// 最后观看时间（毫秒时间戳）。
     pub updated: i64,
 }
 
 impl HistoryEntry {
-    pub fn episode(&self) -> Option<&Episode> {
-        self.vod
-            .play_flags
-            .get(self.flag_index)
-            .and_then(|f| f.episodes.get(self.episode_index))
+    pub fn key(&self) -> String {
+        format!("{}::{}", self.source_key, self.id)
     }
 
     pub fn percent(&self) -> f32 {
@@ -313,76 +340,6 @@ impl HistoryEntry {
             (self.position / self.duration).clamp(0.0, 1.0) as f32
         }
     }
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Favorite {
-    pub vod: Vod,
-    pub added: i64,
-}
-
-/// Persisted user settings.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SavedSettings {
-    pub config_lines: Vec<ConfigLine>,
-    pub active_url: String,
-    /// Custom mpv executable path. Empty = auto detect.
-    pub player_path: String,
-    pub extra_mpv_args: String,
-    /// "system" | "dark" | "light"
-    pub theme: String,
-    pub concurrency: usize,
-    pub auto_resume: bool,
-    pub ua: String,
-    pub volume: f64,
-    pub last_site: String,
-    pub custom_font: String,
-    /// "auto" | "mpv" | "browser"
-    pub player_backend: String,
-    /// Automatically play the next episode when the current one ends.
-    pub auto_next: bool,
-    /// HTTP timeout in seconds for source requests.
-    pub timeout_secs: u64,
-    /// Optional HTTP proxy, e.g. `http://127.0.0.1:7890`.
-    pub proxy: String,
-    /// Do not write history / search history.
-    pub incognito: bool,
-    /// Maximum number of history entries kept.
-    pub history_limit: usize,
-}
-
-impl Default for SavedSettings {
-    fn default() -> Self {
-        Self {
-            config_lines: Vec::new(),
-            active_url: String::new(),
-            player_path: String::new(),
-            extra_mpv_args: String::new(),
-            theme: "light".to_string(),
-            concurrency: 8,
-            auto_resume: true,
-            ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36".to_string(),
-            volume: 80.0,
-            last_site: String::new(),
-            custom_font: String::new(),
-            player_backend: "auto".to_string(),
-            auto_next: true,
-            timeout_secs: 25,
-            proxy: String::new(),
-            incognito: false,
-            history_limit: 300,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct StoreData {
-    pub settings: SavedSettings,
-    pub favorites: Vec<Favorite>,
-    pub history: Vec<HistoryEntry>,
-    pub search_history: Vec<String>,
 }
 
 /// Search result group per site.

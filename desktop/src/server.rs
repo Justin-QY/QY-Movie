@@ -5,7 +5,7 @@
 
 use crate::config::{self, ConfigDoc};
 use crate::live::LiveClient;
-use crate::model::{Category, ConfigLine, Headers, ParsedConfig, Site};
+use crate::model::{Category, ConfigLine, Favorite, Headers, HistoryEntry, ParsedConfig, Site};
 use crate::net::HttpClient;
 use crate::source::SourceClient;
 use crate::util::{is_media_url, resolve_url};
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
@@ -24,11 +24,18 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 const DEFAULT_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+/// 最多保留的历史条目数，超出后丢弃最久未观看的。
+const HISTORY_LIMIT: usize = 200;
+/// 最多保留的收藏数。
+const FAVORITE_LIMIT: usize = 1000;
+
 struct WebData {
     sources: Vec<ConfigLine>,
     active: String,
     cfg: ParsedConfig,
     error: Option<String>,
+    favorites: Vec<Favorite>,
+    history: Vec<HistoryEntry>,
 }
 
 struct WebState {
@@ -38,12 +45,22 @@ struct WebState {
     token: String,
     data: Mutex<WebData>,
     store_path: PathBuf,
+    library_path: PathBuf,
 }
 
 #[derive(Serialize, Deserialize, Default)]
 struct Persist {
     sources: Vec<ConfigLine>,
     active: String,
+}
+
+/// 收藏与观看历史，单独存放在 `library.json`。
+#[derive(Serialize, Deserialize, Default)]
+struct Library {
+    #[serde(default)]
+    favorites: Vec<Favorite>,
+    #[serde(default)]
+    history: Vec<HistoryEntry>,
 }
 
 fn main_usage() {
@@ -123,6 +140,11 @@ pub fn run_with(config: ServerConfig) -> anyhow::Result<()> {
         .ok()
         .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_default();
+    let library_path = data_dir.join("library.json");
+    let library: Library = std::fs::read_to_string(&library_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
+        .unwrap_or_default();
 
     let http = HttpClient::with_options(
         DEFAULT_UA,
@@ -158,8 +180,11 @@ pub fn run_with(config: ServerConfig) -> anyhow::Result<()> {
             active,
             cfg: ParsedConfig::default(),
             error: None,
+            favorites: library.favorites,
+            history: library.history,
         }),
         store_path,
+        library_path,
     });
 
     {
@@ -229,10 +254,57 @@ fn save_persist(state: &WebState) {
         let d = lock_data(state);
         (d.sources.clone(), d.active.clone())
     };
-    let persist = Persist { sources, active };
-    if let Ok(text) = serde_json::to_string_pretty(&persist) {
-        let _ = std::fs::write(&state.store_path, text);
+    write_json_atomic(&state.store_path, &Persist { sources, active });
+}
+
+fn save_library(state: &WebState) {
+    let library = {
+        let d = lock_data(state);
+        Library {
+            favorites: d.favorites.clone(),
+            history: d.history.clone(),
+        }
+    };
+    write_json_atomic(&state.library_path, &library);
+}
+
+/// 先写临时文件再改名，避免播放进度频繁写入时把文件写坏。
+fn write_json_atomic<T: Serialize>(path: &Path, value: &T) {
+    let Ok(text) = serde_json::to_string_pretty(value) else {
+        return;
+    };
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, text).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
     }
+}
+
+fn library_json(state: &WebState) -> Value {
+    let d = lock_data(state);
+    json!({
+        "favorites": d.favorites,
+        "history": d.history,
+    })
+}
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+fn body_str(body: &Value, key: &str) -> String {
+    body.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn body_f64(body: &Value, key: &str) -> f64 {
+    body.get(key).and_then(|v| v.as_f64()).unwrap_or(0.0)
+}
+
+fn body_usize(body: &Value, key: &str) -> usize {
+    body.get(key).and_then(|v| v.as_u64()).unwrap_or(0) as usize
 }
 
 fn runtime_load(state: &WebState, url: &str) -> anyhow::Result<()> {
@@ -719,6 +791,134 @@ fn handle(mut request: Request, state: Arc<WebState>) -> anyhow::Result<()> {
                     &json!({"error":format!("{e:#}")}),
                 ))?),
             }
+        }
+        (Method::Get, "/api/library") => {
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/favorites/add") => {
+            let Some(body) = parse_json_body(&mut request) else {
+                return Ok(request.respond(json_response(400, &json!({"error":"invalid json"})))?);
+            };
+            let id = body_str(&body, "id");
+            let source_key = body_str(&body, "source_key");
+            if id.is_empty() || source_key.is_empty() {
+                return Ok(request.respond(json_response(
+                    400,
+                    &json!({"error":"id and source_key required"}),
+                ))?);
+            }
+            let entry = Favorite {
+                id,
+                source_key,
+                source_name: body_str(&body, "source_name"),
+                name: body_str(&body, "name"),
+                pic: body_str(&body, "pic"),
+                note: body_str(&body, "note"),
+                added: now_ms(),
+            };
+            {
+                let mut d = lock_data(&state);
+                let key = entry.key();
+                if let Some(pos) = d.favorites.iter().position(|f| f.key() == key) {
+                    // 已收藏：只刷新展示信息，保留原来的收藏时间
+                    let existing = &mut d.favorites[pos];
+                    existing.source_name = entry.source_name;
+                    existing.name = entry.name;
+                    existing.pic = entry.pic;
+                    existing.note = entry.note;
+                } else {
+                    d.favorites.insert(0, entry);
+                    d.favorites.truncate(FAVORITE_LIMIT);
+                }
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/favorites/remove") => {
+            let Some(body) = parse_json_body(&mut request) else {
+                return Ok(request.respond(json_response(400, &json!({"error":"invalid json"})))?);
+            };
+            let id = body_str(&body, "id");
+            let source_key = body_str(&body, "source_key");
+            {
+                let mut d = lock_data(&state);
+                d.favorites
+                    .retain(|f| !(f.id == id && f.source_key == source_key));
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/favorites/clear") => {
+            {
+                let mut d = lock_data(&state);
+                d.favorites.clear();
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/history/add") => {
+            let Some(body) = parse_json_body(&mut request) else {
+                return Ok(request.respond(json_response(400, &json!({"error":"invalid json"})))?);
+            };
+            let id = body_str(&body, "id");
+            let source_key = body_str(&body, "source_key");
+            if id.is_empty() || source_key.is_empty() {
+                return Ok(request.respond(json_response(
+                    400,
+                    &json!({"error":"id and source_key required"}),
+                ))?);
+            }
+            let duration = body_f64(&body, "duration").max(0.0);
+            let mut position = body_f64(&body, "position").max(0.0);
+            if duration > 0.0 && position > duration {
+                position = duration;
+            }
+            let entry = HistoryEntry {
+                id,
+                source_key,
+                source_name: body_str(&body, "source_name"),
+                name: body_str(&body, "name"),
+                pic: body_str(&body, "pic"),
+                note: body_str(&body, "note"),
+                flag: body_str(&body, "flag"),
+                episode: body_str(&body, "episode"),
+                episode_index: body_usize(&body, "episode_index"),
+                position,
+                duration,
+                updated: now_ms(),
+            };
+            {
+                let mut d = lock_data(&state);
+                // 同一影片只保留一条，并置顶
+                let key = entry.key();
+                d.history.retain(|h| h.key() != key);
+                d.history.insert(0, entry);
+                d.history.truncate(HISTORY_LIMIT);
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/history/remove") => {
+            let Some(body) = parse_json_body(&mut request) else {
+                return Ok(request.respond(json_response(400, &json!({"error":"invalid json"})))?);
+            };
+            let id = body_str(&body, "id");
+            let source_key = body_str(&body, "source_key");
+            {
+                let mut d = lock_data(&state);
+                d.history
+                    .retain(|h| !(h.id == id && h.source_key == source_key));
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
+        }
+        (Method::Post, "/api/history/clear") => {
+            {
+                let mut d = lock_data(&state);
+                d.history.clear();
+            }
+            save_library(&state);
+            Ok(request.respond(json_response(200, &library_json(&state)))?)
         }
         (Method::Get, "/img") => serve_remote(&state, request, &params, false),
         (Method::Get, "/proxy") => serve_remote(&state, request, &params, true),
