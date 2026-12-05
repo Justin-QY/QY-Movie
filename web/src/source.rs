@@ -59,7 +59,7 @@ impl SourceClient {
                 .into_iter()
                 .map(|item| json_vod(item, site))
                 .collect();
-            self.enrich_pics(site, &mut items, &headers).await;
+            self.enrich_pics(site, &mut items).await;
             Ok((categories, items))
         }
     }
@@ -120,14 +120,15 @@ impl SourceClient {
                 .into_iter()
                 .map(|item| json_vod(item, site))
                 .collect();
-            self.enrich_pics(site, &mut items, &headers).await;
+            self.enrich_pics(site, &mut items).await;
             Ok(json_page(&root, page, items))
         }
     }
 
     /// JSON CMS 的首页/列表接口常只返回极简字段（没有封面）。
     /// 用一次 `ac=detail&ids=a,b,c` 批量补齐，避免整页都是占位图。
-    async fn enrich_pics(&self, site: &Site, items: &mut [Vod], headers: &Headers) {
+    pub async fn enrich_pics(&self, site: &Site, items: &mut [Vod]) {
+        let headers = site_headers(site);
         let missing: Vec<String> = items
             .iter()
             .filter(|v| v.pic.trim().is_empty())
@@ -145,7 +146,7 @@ impl SourceClient {
                 ("ids".to_string(), missing.join(",")),
             ],
         );
-        let Ok(text) = self.http.get_text(&url, headers).await else {
+        let Ok(text) = self.http.get_text(&url, &headers).await else {
             return;
         };
         let Ok(root) = parse_json_value(&text) else {
