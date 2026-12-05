@@ -215,3 +215,5 @@ dist\qy-movie-0.1.0-win64.zip
 
 > 该服务器位于海外，部分国内 CDN（例如「优质资源」使用的 yzzy31）会按地区拒绝，
 > 实测「猫眼资源」等可以正常播放；在站点下拉框里切换片源即可。
+临时下线：`bash web/deploy/offline-web.sh`（停止容器并显示维护页，数据保留）
+重新上线：`bash web/deploy/online-web.sh`
