@@ -32,3 +32,4 @@ src-tauri/gen
 /android/app/build
 /android/local.properties
 !desktop/src-tauri/icons/*.png
+/web-token.txt
