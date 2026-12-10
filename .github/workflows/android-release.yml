@@ -1,0 +1,89 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要附加 APK 的 Release tag"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Python 3.10 (Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install SDK / NDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
+          [ -n "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager || true)"
+          [ -n "$SDKMANAGER" ] || { echo "::error::找不到 sdkmanager"; exit 1; }
+          sm() { "$SDKMANAGER" "$@"; }
+
+          ALL="$(sm --list 2>/dev/null)" || true
+          PLATFORM="$(echo "$ALL" | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -V | tail -n1 || true)"
+          NDK="$(echo "$ALL" | grep -oE 'ndk;27\.2\.12479018' | sort -V | tail -n1 || true)"
+          BUILD_TOOLS="$(echo "$ALL" | grep -oE 'build-tools;3[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n1 || true)"
+          echo "PLATFORM=$PLATFORM  NDK=$NDK  BUILD_TOOLS=$BUILD_TOOLS"
+          [ -n "$PLATFORM" ] || { echo "::error::仓库里找不到 android-37 平台"; exit 1; }
+
+          yes 2>/dev/null | sm --licenses > /dev/null 2>&1 || true
+          ARGS=("$PLATFORM")
+          [ -n "$NDK" ] && ARGS+=("$NDK")
+          [ -n "$BUILD_TOOLS" ] && ARGS+=("$BUILD_TOOLS")
+          sm "${ARGS[@]}"
+
+      - name: Build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace \
+            -PbuildPython="$(command -v python3 || command -v python)"
+
+      - name: Rename APK
+        id: apk
+        run: |
+          set -euo pipefail
+          SRC=app/build/outputs/apk/debug/AVBox_debug.apk
+          test -f "$SRC" || SRC="$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)"
+          test -f "$SRC" || { echo "::error::未找到 APK"; exit 1; }
+          VERSION="${{ inputs.tag }}"
+          OUT="qy-movie-${VERSION#v}-android-arm64.apk"
+          cp "$SRC" "$OUT"
+          echo "size: $(du -h "$OUT" | cut -f1)"
+          echo "path=$PWD/$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.tag }}" "${{ steps.apk.outputs.path }}" --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qy-movie-android-apk
+          path: android/qy-movie-*-android-arm64.apk
+          if-no-files-found: warn
+          retention-days: 14
