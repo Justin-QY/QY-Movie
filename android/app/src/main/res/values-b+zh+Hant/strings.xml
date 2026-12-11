@@ -96,6 +96,7 @@
     <string name="home_no_source">尚未設定訂閱介面</string>
     <string name="home_load_timeout">首頁載入逾時，請檢查網路後重試</string>
     <string name="home_recommend">推薦</string>
+    <string name="home_featured_today">今日推薦</string>
     <string name="home_all_categories">全部分類</string>
 
     <string name="search_settings">搜尋設定</string>
@@ -361,6 +362,7 @@
     <string name="theme_app_effects">應用效果</string>
     <string name="theme_liquid_glass">液態玻璃效果</string>
     <string name="theme_liquid_glass_hint">Android 13 以上支援液態玻璃</string>
+    <string name="theme_liquid_glass_apple_hint">Apple 風格使用固定配色，不啟用液態玻璃。</string>
     <string name="theme_reset">重設</string>
     <string name="theme_nav_bar">底部導覽</string>
     <string name="theme_app_controls">應用程式控制項</string>
@@ -370,6 +372,10 @@
     <string name="theme_dispersion">邊緣色散</string>
     <string name="theme_custom_color">自訂顏色</string>
     <string name="theme_custom_theme">自訂主題</string>
+    <string name="theme_source">主題風格</string>
+    <string name="theme_source_apple">Apple</string>
+    <string name="theme_source_system">系統</string>
+    <string name="theme_source_custom">自訂</string>
     <string name="theme_mode">主題模式</string>
     <string name="theme_mode_auto">自動</string>
     <string name="theme_mode_light">淺色</string>

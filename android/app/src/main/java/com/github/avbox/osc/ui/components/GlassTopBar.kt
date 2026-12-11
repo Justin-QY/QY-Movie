@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.ui.navbar.InteractiveHighlight
+import com.github.avbox.osc.ui.theme.AppThemeState
 import com.github.avbox.osc.ui.theme.LiquidGlassState
+import com.github.avbox.osc.ui.theme.ThemeSource
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
@@ -57,6 +59,7 @@ private fun Modifier.glassSurface(
     val config = LiquidGlassState.config
     val glassEnabled = backdrop != null &&
         config.controlsEnabled &&
+        AppThemeState.source != ThemeSource.APPLE &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (!glassEnabled) {
         return this.clip(shape).background(fallbackColor)

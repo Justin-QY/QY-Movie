@@ -267,14 +267,13 @@ private fun PhoneMockupBody(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(NavSlotHeight)
-                        .background(scheme.primaryContainer, CircleShape),
+                        .height(NavSlotHeight),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(NavIconSize)
-                            .background(scheme.onPrimaryContainer, CircleShape),
+                            .background(scheme.primary, CircleShape),
                     )
                 }
                 repeat(3) {

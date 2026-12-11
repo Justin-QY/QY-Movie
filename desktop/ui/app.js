@@ -15,14 +15,12 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 
 const PLACEHOLDER = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">' +
-  '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-  '<stop offset="0" stop-color="#e9effb"/><stop offset="1" stop-color="#dce7f8"/>' +
-  '</linearGradient></defs><rect width="300" height="450" fill="url(#g)"/>' +
-  '<g fill="none" stroke="#a9bcd9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect width="300" height="450" fill="#ececef"/>' +
+  '<g fill="none" stroke="#b0b0b5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' +
   '<rect x="98" y="176" width="104" height="82" rx="13"/>' +
   '<path d="M98 242l29-29 24 24 18-14 33 33"/><circle cx="176" cy="201" r="8"/>' +
   '</g><text x="150" y="300" text-anchor="middle" font-family="Arial,sans-serif" ' +
-  'font-size="14" letter-spacing="2" fill="#8fa4c4">QY MOVIE</text></svg>'
+  'font-size="14" letter-spacing="2" fill="#98989d">QY MOVIE</text></svg>'
 );
 
 const ICONS = {
@@ -258,7 +256,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = next;
   localStorage.setItem(THEME_KEY, next);
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', next === 'dark' ? '#0b1220' : '#f5f7fc');
+  if (meta) meta.setAttribute('content', next === 'dark' ? '#000000' : '#f5f5f7');
   if (els.themeBtn) {
     els.themeBtn.setAttribute('aria-label', next === 'dark' ? '切换浅色主题' : '切换深色主题');
     els.themeBtn.setAttribute('title', next === 'dark' ? '切换浅色主题' : '切换深色主题');
@@ -701,9 +699,32 @@ function updateTopbar() {
 function updateNav() {
   let active = state.route.name;
   if (active === 'detail') active = 'home';
-  $$('.nav-item').forEach((item) => {
+  $$('.nav-item, .tab-item[data-route]').forEach((item) => {
     item.classList.toggle('active', item.dataset.route === active);
   });
+  const moreTab = $('#tab-more');
+  if (moreTab) {
+    moreTab.classList.toggle('active', ['history', 'sources', 'settings'].includes(active));
+  }
+  setMobileMore(false);
+}
+
+/* ---------------- 移动端“更多”面板 ---------------- */
+
+function setMobileMore(open) {
+  const layer = $('#mobile-more-layer');
+  const trigger = $('#tab-more');
+  if (!layer) return;
+  if (open) {
+    layer.hidden = false;
+    requestAnimationFrame(() => layer.classList.add('is-open'));
+  } else {
+    layer.classList.remove('is-open');
+    setTimeout(() => {
+      if (!layer.classList.contains('is-open')) layer.hidden = true;
+    }, 220);
+  }
+  if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
 /* ---------------- 启动 ---------------- */
@@ -883,8 +904,9 @@ function renderHomeContent() {
     ))
   ].join('');
 
-  const body = active ? listSectionHtml(active) : recsHtml(recs);
-  const continueHtml = active ? '' : continueWatchingHtml();
+  const body = active
+    ? listSectionHtml(active)
+    : recsHtml(recs, continueWatchingHtml());
   // 推荐页也展示第一个分类的筛选项，选择筛选项后自动进入该分类
   const filterCategory = active || categories[0] || null;
 
@@ -896,7 +918,6 @@ function renderHomeContent() {
       </div>
     </div>
     ${filterCategory ? filterBarHtml(filterCategory) : ''}
-    ${continueHtml}
     <div class="fade-in">${body}</div>`;
 }
 
@@ -935,7 +956,7 @@ function filterBarHtml(cat) {
     </div>`;
 }
 
-function recsHtml(recs) {
+function recsHtml(recs, afterHero = '') {
   if (!recs.length) {
     return emptyState('这个站点还没有推荐内容', '可以试试切换分类、刷新片源，或换一个站点。', 'refresh-home', '刷新首页', 'film');
   }
@@ -951,7 +972,7 @@ function recsHtml(recs) {
       </div>
       <div class="poster-grid">${rest.map(posterCardHtml).join('')}</div>
     </section>` : '';
-  return heroHtml + gridHtml;
+  return heroHtml + afterHero + gridHtml;
 }
 
 function renderHero(vod) {
@@ -1547,7 +1568,6 @@ function renderFavoritesPage() {
   const items = state.library.favorites;
   els.view.innerHTML = `
     <div class="page-intro">
-      <h2>我的收藏</h2>
       <p>收藏保存在服务端数据目录，换浏览器或换设备打开同一个服务都能看到。</p>
     </div>
     <div class="page-toolbar">
@@ -1567,7 +1587,6 @@ function renderHistoryPage() {
   const items = state.library.history;
   els.view.innerHTML = `
     <div class="page-intro">
-      <h2>观看历史</h2>
       <p>每部影片只保留最后观看的那一集和进度，打开详情页即可继续观看。</p>
     </div>
     <div class="page-toolbar">
@@ -2189,7 +2208,6 @@ function renderSourcesPage() {
 
   els.view.innerHTML = `
     <div class="page-intro">
-      <h2>片源配置</h2>
       <p>添加、切换或删除 TVBox / AVBox 配置。切换片源后会立即重新加载首页；所有片源都保存在服务端，网页只负责调用。</p>
     </div>
 
@@ -2392,7 +2410,6 @@ function renderSettingsPage() {
 
   els.view.innerHTML = `
     <div class="page-intro">
-      <h2>设置</h2>
       <p>访问令牌、界面主题与运行信息。令牌只保存在当前浏览器，不会写入服务端配置。</p>
     </div>
 
@@ -2569,6 +2586,27 @@ function bindEvents() {
 
   els.themeBtn.addEventListener('click', toggleTheme);
 
+  const moreTab = $('#tab-more');
+  const moreLayer = $('#mobile-more-layer');
+  const moreClose = $('#mobile-more-close');
+  if (moreTab) {
+    moreTab.addEventListener('click', () => setMobileMore(true));
+  }
+  if (moreClose) {
+    moreClose.addEventListener('click', () => setMobileMore(false));
+  }
+  if (moreLayer) {
+    moreLayer.addEventListener('click', (event) => {
+      if (event.target === moreLayer) setMobileMore(false);
+    });
+    $$('.sheet-row', moreLayer).forEach((row) => {
+      row.addEventListener('click', () => setMobileMore(false));
+    });
+  }
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 920) setMobileMore(false);
+  });
+
   els.view.addEventListener('click', onViewClick);
   els.view.addEventListener('change', onViewChange);
   els.view.addEventListener('submit', onViewSubmit);
@@ -2624,6 +2662,11 @@ function bindEvents() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
+      const moreLayer = $('#mobile-more-layer');
+      if (moreLayer && moreLayer.classList.contains('is-open')) {
+        setMobileMore(false);
+        return;
+      }
       if (!els.tokenLayer.hidden) {
         settleToken(false);
         return;

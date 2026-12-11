@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,7 +36,7 @@ fun VodCard(
             PressableCard(
                 onClick = onClick,
                 onLongClick = onLongClick,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
             ) {
                 Box(modifier = Modifier.aspectRatio(2f / 3f)) {
                     VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
@@ -50,10 +49,9 @@ fun VodCard(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
+                    .padding(top = 8.dp),
             )
         }
         return
@@ -63,7 +61,7 @@ fun VodCard(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
     ) {
         Box(modifier = Modifier.aspectRatio(2f / 3f)) {
             VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
@@ -116,12 +114,12 @@ private fun RatingBadge(video: Movie.Video, modifier: Modifier = Modifier) {
     Text(
         text = badge,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = Color.White,
         maxLines = 1,
         modifier = modifier
             .padding(8.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+            .background(Color.Black.copy(alpha = 0.42f))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }

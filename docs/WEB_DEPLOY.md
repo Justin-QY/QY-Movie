@@ -195,7 +195,7 @@ nssm start QYMovieWeb
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
-dist\qy-movie-0.1.0-win64.zip
+dist\qy-movie-2.0.0-win64.zip
 ```
 
 ## 9. 线上部署记录

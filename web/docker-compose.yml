@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: web/Dockerfile
-    image: qy-movie-web:0.1.0
+    image: qy-movie-web:2.0.0
     container_name: qy-web
     restart: unless-stopped
     ports:

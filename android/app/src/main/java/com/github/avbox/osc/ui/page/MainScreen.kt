@@ -34,8 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,12 +72,15 @@ import com.github.avbox.osc.ui.components.LocalSheetHost
 import com.github.avbox.osc.ui.components.SheetHost
 import com.github.avbox.osc.ui.components.SheetHostState
 import com.github.avbox.osc.ui.currentWindowWidthClass
+import com.github.avbox.osc.ui.navbar.AppleBottomBar
 import com.github.avbox.osc.ui.navbar.FloatingNavBar
 import com.github.avbox.osc.ui.navbar.GlassTabItem
 import com.github.avbox.osc.ui.navbar.NavAxis
 import com.github.avbox.osc.ui.navbar.NavMetrics
 import com.github.avbox.osc.ui.settings.UiSettingsState
+import com.github.avbox.osc.ui.theme.AppThemeState
 import com.github.avbox.osc.ui.theme.LiquidGlassState
+import com.github.avbox.osc.ui.theme.ThemeSource
 import com.github.avbox.osc.util.ActivityStack
 import com.github.avbox.osc.boot.BootGuard
 import com.github.avbox.osc.util.HomeSettings
@@ -183,7 +184,8 @@ private fun MainContent() {
         }
     }
     val liquidGlassConfig = LiquidGlassState.config
-    val liquidGlassEnabled = liquidGlassConfig.navbarEnabled &&
+    val liquidGlassEnabled = AppThemeState.source != ThemeSource.APPLE &&
+        liquidGlassConfig.navbarEnabled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val liquidBackdropBgColor = MaterialTheme.colorScheme.surfaceContainer
     val liquidBackdropOnDraw: ContentDrawScope.() -> Unit =
@@ -247,41 +249,14 @@ private fun MainContent() {
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     if (surfaceNavVisible && !railMode) {
-                        ShortNavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            AppTab.entries.forEachIndexed { index, tab ->
-                                if (!navLiveHidden && index == NavMetrics.actionSlotFor(AppTab.entries.size)) {
-                                    ShortNavigationBarItem(
-                                        selected = false,
-                                        onClick = openLive,
-                                        icon = {
-                                            Icon(
-                                                painterResource(liveActionItem.iconRes),
-                                                contentDescription = null,
-                                            )
-                                        },
-                                        label = null,
-                                    )
-                                }
-                                val selected = pagerState.targetPage == index
-                                ShortNavigationBarItem(
-                                    selected = selected,
-                                    onClick = { selectTab(index) },
-                                    icon = {
-                                        Icon(
-                                            painterResource(tab.icon),
-                                            contentDescription = stringResource(tab.labelRes),
-                                        )
-                                    },
-                                    label = if (selected) {
-                                        { Text(stringResource(tab.labelRes)) }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
-                        }
+                        AppleBottomBar(
+                            tabs = glassTabs,
+                            selectedIndex = pagerState.targetPage,
+                            actionItem = if (navLiveHidden) null else liveActionItem,
+                            actionSlot = NavMetrics.actionSlotFor(AppTab.entries.size),
+                            onTabSelected = selectTab,
+                            onActionClick = openLive,
+                        )
                     }
                 },
             ) { innerPadding ->

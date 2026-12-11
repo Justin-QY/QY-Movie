@@ -6,7 +6,7 @@ on:
       tag:
         description: "要附加 APK 的 Release tag"
         required: true
-        default: "v0.1.0"
+        default: "v2.0.0"
 
 permissions:
   contents: write

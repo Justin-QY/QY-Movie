@@ -27,7 +27,7 @@ $env:QY_OPEN=1; .\qy-movie-server.exe --port 8090 --token 你的令牌
 启动后会打印本机和局域网地址：
 
 ```text
-QY for WEB 0.1.0 is running
+QY for WEB 2.0.0 is running
   Local:   http://127.0.0.1:8090/?token=你的令牌
   LAN:     http://192.168.x.x:8090/?token=你的令牌
 ```

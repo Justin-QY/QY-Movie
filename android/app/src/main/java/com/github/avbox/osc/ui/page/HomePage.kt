@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -115,6 +116,7 @@ import com.github.avbox.osc.ui.components.heroSpotlightHeight
 import com.github.avbox.osc.ui.components.rememberVodCardMenuState
 import com.github.avbox.osc.ui.page.jumpToSearch
 import com.github.avbox.osc.ui.theme.AppThemeState
+import com.github.avbox.osc.ui.theme.ThemeSource
 import com.github.avbox.osc.ui.theme.cardContainer
 import com.github.avbox.osc.util.HomeSettings
 import com.kyant.capsule.ContinuousCapsule
@@ -172,12 +174,15 @@ fun HomePage(
     var showSearchSettings by remember { mutableStateOf(false) }
     var backdropSeed by remember { mutableStateOf<Int?>(null) }
     var backdropPic by remember { mutableStateOf("") }
+    val appleStyle = AppThemeState.source == ThemeSource.APPLE
     val heroBackdropEnabled = homeLayout == HomeSettings.HomeLayout.Horizontal &&
-        homeHeroBackdropSupported
+        homeHeroBackdropSupported &&
+        !appleStyle
     val darkTheme = AppThemeState.isDark(isSystemInDarkTheme())
     val backdropContainer by animateColorAsState(
         targetValue = backdropSeed
             ?.takeIf { homeLayout == HomeSettings.HomeLayout.Horizontal }
+            ?.takeIf { !appleStyle }
             ?.let { Color(HomeBackdrop.surfaceOf(it, darkTheme)) }
             ?: MaterialTheme.colorScheme.surfaceContainer,
         animationSpec = tween(200),
@@ -187,7 +192,7 @@ fun HomePage(
     AppTopBarScaffold(
         collapseEnabled = false,
         topBarStartInset = navStart,
-        topScrimEnabled = homeLayout != HomeSettings.HomeLayout.Horizontal,
+        topScrimEnabled = appleStyle || homeLayout != HomeSettings.HomeLayout.Horizontal,
         containerColor = backdropContainer,
         titleContent = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -248,14 +253,14 @@ fun HomePage(
         },
         actions = {
             Row(
-                modifier = Modifier
-                    .height(40.dp)
-                    .glassTopBarSurface(ContinuousCapsule, MaterialTheme.colorScheme.surfaceBright),
+                modifier = Modifier.height(40.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
                         .clickable { showSearchSettings = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -268,6 +273,7 @@ fun HomePage(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .glassTopBarSurface(CircleShape, MaterialTheme.colorScheme.surfaceBright)
                         .clickable {
                             context.startActivity(Intent(context, SearchActivity::class.java))
                         },
@@ -358,6 +364,11 @@ fun HomePage(
                                     onPosterPic = { pic -> backdropPic = pic },
                                     onCardClick = { video -> handleCardClick(vm, video, context) },
                                     fadeToBackdrop = heroBackdropEnabled,
+                                    modifier = if (appleStyle) {
+                                        Modifier.padding(top = topPad)
+                                    } else {
+                                        Modifier
+                                    },
                                 )
                             }
                         }
@@ -365,14 +376,26 @@ fun HomePage(
                             SkeletonBox(
                                 modifier = Modifier
                                     .fillParentMaxWidth()
-                                    .height(heroSpotlightHeight(screenHeightDp)),
+                                    .padding(
+                                        top = if (appleStyle) topPad else 0.dp,
+                                        start = if (appleStyle) 16.dp else 0.dp,
+                                        end = if (appleStyle) 16.dp else 0.dp,
+                                    )
+                                    .height(heroSpotlightHeight(screenHeightDp))
+                                    .clip(if (appleStyle) RoundedCornerShape(24.dp) else RectangleShape),
                             )
                         }
                         rec.state == HomeViewModel.PartitionState.Error -> {
                             Box(
                                 modifier = Modifier
                                     .fillParentMaxWidth()
+                                    .padding(
+                                        top = if (appleStyle) topPad else 0.dp,
+                                        start = if (appleStyle) 16.dp else 0.dp,
+                                        end = if (appleStyle) 16.dp else 0.dp,
+                                    )
                                     .height(heroSpotlightHeight(screenHeightDp))
+                                    .clip(if (appleStyle) RoundedCornerShape(24.dp) else RectangleShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -667,6 +690,13 @@ private fun PartitionSection(
                 .padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 18.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
@@ -696,8 +726,8 @@ private fun PartitionSection(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(16.dp)),
-                            shape = RoundedCornerShape(16.dp),
+                                .clip(RoundedCornerShape(14.dp)),
+                            shape = RoundedCornerShape(14.dp),
                         )
                     }
                 }
@@ -758,12 +788,25 @@ private fun HomeCategoryChips(
 ) {
     if (sorts.isEmpty()) return
     Column(modifier = modifier.padding(top = 24.dp, bottom = 12.dp)) {
-        Text(
-            text = stringResource(R.string.home_all_categories),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 18.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_all_categories),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -790,8 +833,8 @@ private fun HomeCapsule(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+            .clip(ContinuousCapsule)
+            .background(MaterialTheme.colorScheme.surfaceBright)
             .clickable(onClick = onClick)
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,

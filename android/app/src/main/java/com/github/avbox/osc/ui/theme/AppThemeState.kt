@@ -28,7 +28,7 @@ object AppThemeState {
     val config: ThemeConfig get() = current
 
     private fun load(): ThemeConfig = ThemeConfig(
-        source = KV.get(KVKeys.THEME_SOURCE, ThemeSource.SYSTEM),
+        source = KV.get(KVKeys.THEME_SOURCE, ThemeSource.APPLE),
         mode = KV.get(KVKeys.THEME_MODE, ThemeMode.FOLLOW_SYSTEM),
         seedArgb = KV.get(KVKeys.THEME_SEED, DefaultSeedArgb),
         style = runCatching { PaletteStyle.valueOf(KV.get(KVKeys.THEME_PALETTE_STYLE, "")) }
@@ -79,6 +79,8 @@ object AppThemeState {
 
     fun resolveScheme(context: Context, config: ThemeConfig, dark: Boolean): ColorScheme = when {
         config.source == ThemeSource.CUSTOM -> customScheme(config.seedArgb, dark, config.style)
+        config.source == ThemeSource.APPLE ->
+            if (dark) AppleDarkColorScheme else AppleLightColorScheme
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme()
@@ -88,7 +90,11 @@ object AppThemeState {
     fun windowSurfaceArgb(context: Context): Int {
         val dark = isDark(isSystemDark(context))
         val scheme = resolveScheme(context, current, dark)
-        val resolved = if (dark && current.pureBlack) scheme.toPureBlack() else scheme
+        val resolved = if (dark && current.pureBlack && current.source != ThemeSource.APPLE) {
+            scheme.toPureBlack()
+        } else {
+            scheme
+        }
         return resolved.surface.toArgb()
     }
 

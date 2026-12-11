@@ -47,7 +47,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.avbox.osc.ui.theme.AppThemeState
 import com.github.avbox.osc.ui.theme.LiquidGlassState
+import com.github.avbox.osc.ui.theme.ThemeSource
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
@@ -71,6 +73,7 @@ fun AppTopBarScaffold(
     }
     val glassConfig = LiquidGlassState.config
     val glassEnabled = glassConfig.controlsEnabled &&
+        AppThemeState.source != ThemeSource.APPLE &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val glassColor by rememberUpdatedState(containerColor)
     val glassOnDraw: ContentDrawScope.() -> Unit = remember {

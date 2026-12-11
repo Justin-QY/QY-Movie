@@ -96,6 +96,7 @@
     <string name="home_no_source">No subscription configured</string>
     <string name="home_load_timeout">Home page timed out. Check your network and try again</string>
     <string name="home_recommend">Recommended</string>
+    <string name="home_featured_today">Featured Today</string>
     <string name="home_all_categories">All Categories</string>
 
     <string name="search_settings">Search Settings</string>
@@ -361,6 +362,7 @@
     <string name="theme_app_effects">App Effects</string>
     <string name="theme_liquid_glass">Liquid Glass</string>
     <string name="theme_liquid_glass_hint">Liquid Glass requires Android 13 or later</string>
+    <string name="theme_liquid_glass_apple_hint">Apple style uses a fixed palette and keeps Liquid Glass off.</string>
     <string name="theme_reset">Reset</string>
     <string name="theme_nav_bar">Bottom Navigation</string>
     <string name="theme_app_controls">App Controls</string>
@@ -370,6 +372,10 @@
     <string name="theme_dispersion">Edge Dispersion</string>
     <string name="theme_custom_color">Custom Color</string>
     <string name="theme_custom_theme">Custom Theme</string>
+    <string name="theme_source">Theme Style</string>
+    <string name="theme_source_apple">Apple</string>
+    <string name="theme_source_system">System</string>
+    <string name="theme_source_custom">Custom</string>
     <string name="theme_mode">Theme Mode</string>
     <string name="theme_mode_auto">Auto</string>
     <string name="theme_mode_light">Light</string>

@@ -27,7 +27,7 @@ Copy-Item "WebView2Loader.dll" "dist\WebView2Loader.dll" -Force
 Copy-Item "qy-movie-server.exe" "dist\qy-movie-server.exe" -Force
 Copy-Item "qy-movie.ico" "dist\qy-movie.ico" -Force
 
-$version = "0.1.0"
+$version = "2.0.0"
 $zip = "dist\qy-movie-$version-win64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path @(

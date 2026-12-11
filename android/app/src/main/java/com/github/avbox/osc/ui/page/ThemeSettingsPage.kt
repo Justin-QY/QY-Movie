@@ -58,7 +58,6 @@ import com.github.avbox.osc.ui.components.SegmentOption
 import com.github.avbox.osc.ui.components.SettingsCard
 import com.github.avbox.osc.ui.components.SettingsCardPosition
 import com.github.avbox.osc.ui.components.SettingsGroup
-import com.github.avbox.osc.ui.components.SettingsSwitch
 import com.github.avbox.osc.ui.components.SettingsSwitchRow
 import com.github.avbox.osc.ui.components.ThemeColorPickerSheet
 import com.github.avbox.osc.ui.components.TopBarActionBox
@@ -86,6 +85,8 @@ private const val PresetSeedWideColumns = 8
 fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
     val config = AppThemeState.config
     val isCustom = config.source == ThemeSource.CUSTOM
+    val isApple = config.source == ThemeSource.APPLE
+    val glassAvailable = !isApple
     var seedPickerOpen by remember { mutableStateOf(false) }
     val glassConfig = LiquidGlassState.config
     var blurValue by remember(glassConfig.blurDp) { mutableStateOf(glassConfig.blurDp) }
@@ -129,12 +130,9 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
 
             SettingsGroup(title = stringResource(R.string.theme_color)) {
                 ThemeCard(SettingsCardPosition.FIRST) {
-                    CustomThemeSwitchRow(
-                        checked = isCustom,
-                        onCheckedChange = { checked ->
-                            AppThemeState.source =
-                                if (checked) ThemeSource.CUSTOM else ThemeSource.SYSTEM
-                        },
+                    ThemeSourceRow(
+                        currentSource = config.source,
+                        onSourceSelected = { AppThemeState.source = it },
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -198,6 +196,14 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (isApple) {
+                            Text(
+                                text = stringResource(R.string.theme_liquid_glass_apple_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -205,6 +211,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.theme_nav_bar),
                         checked = glassConfig.navbarEnabled,
                         onCheckedChange = { LiquidGlassState.navbarEnabled = it },
+                        enabled = glassAvailable,
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -212,6 +219,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.theme_app_controls),
                         checked = glassConfig.controlsEnabled,
                         onCheckedChange = { LiquidGlassState.controlsEnabled = it },
+                        enabled = glassAvailable,
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -221,6 +229,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         valueRange = LiquidGlassState.BLUR_RANGE,
                         onValueChange = { blurValue = it },
                         onValueChangeFinished = { LiquidGlassState.blurDp = blurValue },
+                        enabled = glassAvailable,
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -230,6 +239,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         valueRange = LiquidGlassState.DISTORTION_RANGE,
                         onValueChange = { distortionValue = it },
                         onValueChangeFinished = { LiquidGlassState.distortionDp = distortionValue },
+                        enabled = glassAvailable,
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
@@ -240,6 +250,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         onValueChange = { translucencyValue = it },
                         onValueChangeFinished = { LiquidGlassState.translucency = translucencyValue },
                         valueText = "${(translucencyValue * 100f).roundToInt()}%",
+                        enabled = glassAvailable,
                     )
                 }
                 SettingsCard(SettingsCardPosition.LAST) {
@@ -247,6 +258,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.theme_dispersion),
                         checked = glassConfig.dispersion,
                         onCheckedChange = { LiquidGlassState.dispersion = it },
+                        enabled = glassAvailable,
                     )
                 }
             }
@@ -290,20 +302,33 @@ private fun ThemeCard(
 }
 
 @Composable
-private fun CustomThemeSwitchRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RowLeadingIcon(R.drawable.ic_theme_custom, enabled = true)
+private fun ThemeSourceRow(currentSource: Int, onSourceSelected: (Int) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.theme_custom_theme),
+            text = stringResource(R.string.theme_source),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(16.dp))
-        SettingsSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        Spacer(Modifier.height(8.dp))
+        CapsuleSegmentedButton(
+            options = listOf(
+                SegmentOption(
+                    label = stringResource(R.string.theme_source_apple),
+                    value = ThemeSource.APPLE,
+                ),
+                SegmentOption(
+                    label = stringResource(R.string.theme_source_system),
+                    value = ThemeSource.SYSTEM,
+                ),
+                SegmentOption(
+                    label = stringResource(R.string.theme_source_custom),
+                    value = ThemeSource.CUSTOM,
+                ),
+            ),
+            selectedValue = currentSource,
+            onOptionSelected = onSourceSelected,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -315,6 +340,7 @@ private fun GlassSliderRow(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     valueText: String = value.roundToInt().toString(),
+    enabled: Boolean = true,
 ) {
     Column(
         modifier = Modifier
@@ -346,6 +372,7 @@ private fun GlassSliderRow(
             value = value,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
+            enabled = enabled,
             valueRange = valueRange,
             steps = 0,
             colors = SliderDefaults.colors(

@@ -10,6 +10,12 @@
 
 不内置任何影视内容或解析接口，内容全部来自你自己导入的第三方配置。
 
+## 2.0.0 更新
+
+- 桌面版与网页版改用 Apple Style：克制的黑白灰底色、单一系统蓝强调色、细边框卡片与更轻的层级。
+- 手机网页新增底部标签栏与“更多”面板，电脑版保留侧栏并重做首页 Hero、片单和筛选区。
+- Android 新增 Apple 主题风格，统一首页推荐、设置卡片、底部导航、海报卡片与窗口背景；原有系统取色和自定义主题仍可切换。
+
 ## 构建
 
 ```powershell
@@ -20,7 +26,7 @@ cargo build --release --manifest-path web\Cargo.toml
 # QY Movie 桌面版：exe 需与 WebView2Loader.dll 同目录
 cargo build --release --manifest-path desktop\src-tauri\Cargo.toml
 
-# 一键打包 Windows 产物（两个 exe + dist\qy-movie-0.1.0-win64.zip）
+# 一键打包 Windows 产物（两个 exe + dist\qy-movie-2.0.0-win64.zip）
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 

@@ -297,8 +297,8 @@ private fun HomeGridSkeleton(titleLine: Dp) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(16.dp)),
-            shape = RoundedCornerShape(16.dp),
+                .clip(RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
         )
         Spacer(modifier = Modifier.height(6.dp + titleLine))
     }

@@ -7,6 +7,8 @@ object ThemeSource {
     const val SYSTEM = 0
 
     const val CUSTOM = 1
+
+    const val APPLE = 2
 }
 
 object ThemeMode {
@@ -23,19 +25,19 @@ data class ThemeConfig(
     val pureBlack: Boolean,
 )
 
-private val SeedRedArgb: Int = 0xFFD02020.toInt()
+private val SeedAppleBlueArgb: Int = 0xFF0071E3.toInt()
 
-val DefaultSeedArgb: Int = SeedRedArgb
+val DefaultSeedArgb: Int = SeedAppleBlueArgb
 
 val DefaultPaletteStyle: PaletteStyle = PaletteStyle.TonalSpot
 
 val PresetSeeds: List<Pair<Int, Int>> = listOf(
-    R.string.theme_seed_red to SeedRedArgb,
+    R.string.theme_seed_red to 0xFFD02020.toInt(),
     R.string.theme_seed_orange to 0xFFE07A00.toInt(),
     R.string.theme_seed_yellow to 0xFFB08000.toInt(),
     R.string.theme_seed_green to 0xFF208040.toInt(),
     R.string.theme_seed_cyan to 0xFF008080.toInt(),
-    R.string.theme_seed_blue to 0xFF1B6EF3.toInt(),
+    R.string.theme_seed_blue to SeedAppleBlueArgb,
     R.string.theme_seed_purple to 0xFF6750A4.toInt(),
     R.string.theme_seed_pink to 0xFFB04080.toInt(),
 )

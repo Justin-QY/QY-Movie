@@ -57,9 +57,16 @@ fun AVBoxTheme(
             AppThemeState.customScheme(config.seedArgb, darkTheme, config.style)
         }
 
+        config.source == ThemeSource.APPLE ->
+            if (darkTheme) AppleDarkColorScheme else AppleLightColorScheme
+
         else -> AppThemeState.resolveScheme(context, config, darkTheme)
     }
-    val colorScheme = if (darkTheme && config.pureBlack) baseScheme.toPureBlack() else baseScheme
+    val colorScheme = if (darkTheme && config.pureBlack && config.source != ThemeSource.APPLE) {
+        baseScheme.toPureBlack()
+    } else {
+        baseScheme
+    }
 
     if (manageStatusBarIcons) {
         ApplyAppThemeBars(isDark = darkTheme)
@@ -118,7 +125,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 @Composable
 private fun AVBoxThemeLightPreview() {
     AVBoxTheme(
-        config = ThemeConfig(ThemeSource.CUSTOM, ThemeMode.LIGHT, DefaultSeedArgb, PaletteStyle.TonalSpot, pureBlack = false),
+        config = ThemeConfig(ThemeSource.APPLE, ThemeMode.LIGHT, DefaultSeedArgb, PaletteStyle.TonalSpot, pureBlack = false),
     ) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Text("AVBox")
@@ -130,7 +137,7 @@ private fun AVBoxThemeLightPreview() {
 @Composable
 private fun AVBoxThemeDarkPreview() {
     AVBoxTheme(
-        config = ThemeConfig(ThemeSource.CUSTOM, ThemeMode.DARK, DefaultSeedArgb, PaletteStyle.TonalSpot, pureBlack = false),
+        config = ThemeConfig(ThemeSource.APPLE, ThemeMode.DARK, DefaultSeedArgb, PaletteStyle.TonalSpot, pureBlack = false),
     ) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Text("AVBox")

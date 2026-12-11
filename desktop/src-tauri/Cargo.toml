@@ -1,6 +1,6 @@
 [package]
 name = "qy-movie-tauri"
-version = "0.1.0"
+version = "2.0.0"
 edition = "2021"
 description = "QY MOVIE Tauri desktop shell"
 license = "AGPL-3.0"

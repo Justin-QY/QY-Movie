@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.R
 import com.github.avbox.osc.bean.Movie
 import com.github.avbox.osc.bean.TMDB_SOURCE_KEY
+import com.github.avbox.osc.ui.theme.AppThemeState
+import com.github.avbox.osc.ui.theme.ThemeSource
 import com.github.avbox.osc.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,7 +52,7 @@ import kotlinx.coroutines.withContext
 
 private const val HERO_SPOTLIGHT_PAGES_PER_SET = 100_000
 
-private const val HERO_SPOTLIGHT_HEIGHT_RATIO = 0.58f
+private const val HERO_SPOTLIGHT_HEIGHT_RATIO = 0.46f
 
 internal val HeroSpotlightFadeStops = arrayOf(
     0.45f to 0f,
@@ -62,9 +64,9 @@ internal val HeroSpotlightFadeStops = arrayOf(
     1f to 1f,
 )
 
-private val HeroSpotlightMinHeight = 360.dp
+private val HeroSpotlightMinHeight = 320.dp
 
-private val HeroSpotlightMaxHeight = 560.dp
+private val HeroSpotlightMaxHeight = 480.dp
 
 internal fun heroSpotlightHeight(screenHeightDp: Int): Dp =
     (screenHeightDp * HERO_SPOTLIGHT_HEIGHT_RATIO).dp
@@ -82,6 +84,8 @@ fun HeroSpotlight(
 ) {
     if (videos.isEmpty()) return
     val count = videos.size
+    val appleStyle = AppThemeState.source == ThemeSource.APPLE
+    val heroShape = RoundedCornerShape(24.dp)
     val pagerState = rememberPagerState(
         initialPage = count * (HERO_SPOTLIGHT_PAGES_PER_SET / 2),
         pageCount = { count * HERO_SPOTLIGHT_PAGES_PER_SET },
@@ -123,11 +127,14 @@ fun HeroSpotlight(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(heroHeight),
+            .height(heroHeight)
+            .then(if (appleStyle) Modifier.padding(horizontal = 16.dp) else Modifier),
     ) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (appleStyle) Modifier.clip(heroShape) else Modifier),
             beyondViewportPageCount = 1,
         ) { page ->
             val video = videos[page % count]
@@ -135,7 +142,7 @@ fun HeroSpotlight(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (fadeToBackdrop) {
+                        if (fadeToBackdrop && !appleStyle) {
                             Modifier
                                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                 .drawWithContent {
@@ -178,7 +185,19 @@ fun HeroSpotlight(
                         }
                     },
                 )
-                if (!fadeToBackdrop) {
+                if (appleStyle) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.45f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.92f),
+                                ),
+                            ),
+                    )
+                } else if (!fadeToBackdrop) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -195,18 +214,51 @@ fun HeroSpotlight(
                 }
             }
         }
+        if (appleStyle) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.32f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+                Text(
+                    text = stringResource(R.string.home_featured_today),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                )
+            }
+        }
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(if (appleStyle) Alignment.BottomStart else Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(
+                    start = if (appleStyle) 20.dp else 0.dp,
+                    end = if (appleStyle) 20.dp else 0.dp,
+                    bottom = if (appleStyle) 18.dp else 12.dp,
+                ),
+            horizontalAlignment = if (appleStyle) {
+                Alignment.Start
+            } else {
+                Alignment.CenterHorizontally
+            },
         ) {
-            HeroSpotlightCaption(video = current)
+            HeroSpotlightCaption(video = current, appleStyle = appleStyle)
             if (count > 1) {
                 HeroSpotlightDots(
                     count = count,
                     selected = pagerState.currentPage % count,
+                    appleStyle = appleStyle,
                 )
             }
         }
@@ -214,18 +266,22 @@ fun HeroSpotlight(
 }
 
 @Composable
-private fun HeroSpotlightCaption(video: Movie.Video) {
+private fun HeroSpotlightCaption(video: Movie.Video, appleStyle: Boolean) {
     Text(
         text = video.name ?: "",
-        style = MaterialTheme.typography.headlineSmall,
+        style = if (appleStyle) {
+            MaterialTheme.typography.headlineMedium
+        } else {
+            MaterialTheme.typography.headlineSmall
+        },
         fontWeight = FontWeight(800),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
+        color = if (appleStyle) Color.White else MaterialTheme.colorScheme.onSurface,
+        textAlign = if (appleStyle) TextAlign.Start else TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp),
+            .padding(start = if (appleStyle) 0.dp else 24.dp, end = if (appleStyle) 0.dp else 24.dp),
     )
     val rating = ratingBadgeText(video.note)
     if (!rating.isNullOrBlank()) {
@@ -233,23 +289,31 @@ private fun HeroSpotlightCaption(video: Movie.Video) {
             text = if (rating != video.note?.trim()) stringResource(R.string.detail_rating, rating) else rating,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
+            color = if (appleStyle) {
+                Color.White.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            textAlign = if (appleStyle) TextAlign.Start else TextAlign.Center,
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp, start = 24.dp, end = 24.dp),
+                .padding(
+                    top = 4.dp,
+                    start = if (appleStyle) 0.dp else 24.dp,
+                    end = if (appleStyle) 0.dp else 24.dp,
+                ),
         )
     }
 }
 
 @Composable
-private fun HeroSpotlightDots(count: Int, selected: Int) {
+private fun HeroSpotlightDots(count: Int, selected: Int, appleStyle: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = if (appleStyle) Arrangement.Start else Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { index ->
@@ -260,7 +324,9 @@ private fun HeroSpotlightDots(count: Int, selected: Int) {
                     .size(width = if (active) 18.dp else 6.dp, height = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (active) {
+                        if (appleStyle) {
+                            if (active) Color.White else Color.White.copy(alpha = 0.32f)
+                        } else if (active) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
